@@ -3,10 +3,11 @@ dist
 dev-dist
 .env
 .env.local
+.env.example
 .env.*.local
 *.log
 .DS_Store
 .vercel
 README.md
 supabase
-
+.gitignore
