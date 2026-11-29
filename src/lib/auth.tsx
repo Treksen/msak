@@ -87,7 +87,9 @@ export function permissions(me: Me | null | undefined, myAssociationId: number |
     isLeader,
     postAudiences,
     canPost: postAudiences.length > 0,
-    canReviewLeaders: isAdmin || !!roleOf(me, "regional"),
+    canReviewLeaders: isAdmin || !!roleOf(me, "regional") || !!roleOf(me, "national"),
+    /** National leaders approve everything the admin approves (not the admin-only editing tools). */
+    approvesAll: isAdmin || !!roleOf(me, "national"),
     canSeeMembers: isAdmin || isLeader,
     canManageChurchesIn(associationId: number) {
       return (

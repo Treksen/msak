@@ -47,7 +47,7 @@ export function PortalLayout() {
   }, [me, location.pathname]);
 
   // New members waiting for confirmation (campus leaders, regional leaders, admins)
-  const canConfirmMembers = !!me && (me.isAdmin || me.roles.some((r) => isRoleActive(r) && r.level !== "national"));
+  const canConfirmMembers = !!me && (me.isAdmin || me.roles.some((r) => isRoleActive(r)));
   useEffect(() => {
     if (!canConfirmMembers) return;
     api

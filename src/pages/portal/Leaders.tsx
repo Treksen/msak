@@ -23,7 +23,7 @@ const tabs: { id: Tab; label: string; states: RoleState[] }[] = [
 
 /**
  * Leader verification.
- * Admins: national + regional (and any campus). Regional leaders: campus leaders in their association.
+ * Admins and national leaders: every level. Regional leaders: campus leaders in their association.
  */
 export function LeadersPage() {
   const { lookup, perms } = usePortal();
@@ -79,7 +79,9 @@ export function LeadersPage() {
       <PageHeader eyebrow={perms.isAdmin ? "Administration" : "Leader tools"} title="Leader approvals">
         {perms.isAdmin
           ? "You verify national and regional leaders. Regional leaders verify campus leaders in their association — you can step in for any of them."
-          : `You verify campus (institutional) leaders in ${lookup.association(perms.myAssociationId)?.code ?? "your association"}. Confirm the person really holds the position before approving — approved leaders can post to their whole campus immediately.`}
+          : perms.approvesAll
+            ? "As a national leader you verify leaders at every level — national, regional and campus — and past leadership. You can't review your own request."
+            : `You verify campus (institutional) leaders in ${lookup.association(perms.myAssociationId)?.code ?? "your association"}. Confirm the person really holds the position before approving — approved leaders can post to their whole campus immediately.`}
       </PageHeader>
       {/* Two categories, each with its own count */}
       <div role="tablist" aria-label="Category" className="mb-6 grid max-w-3xl gap-2 sm:grid-cols-2">

@@ -53,7 +53,7 @@ export function OverviewPage() {
     setAskPast(false);
   };
   const [newMembers, setNewMembers] = useState(0);
-  const canConfirmMembers = me.isAdmin || me.roles.some((r) => isRoleActive(r) && r.level !== "national");
+  const canConfirmMembers = me.isAdmin || me.roles.some((r) => isRoleActive(r));
 
   useEffect(() => {
     document.title = "Overview — MSAK";

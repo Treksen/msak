@@ -54,7 +54,7 @@ export function MembersPage() {
 
   /** Campus leaders of that institution, regional leaders of its association, and admins. */
   const canVerify = (institutionId: number) => {
-    if (perms.isAdmin) return true;
+    if (perms.approvesAll) return true;
     const assocId = lookup.associationOfInstitution(institutionId)?.id;
     return me.roles.some(
       (r) => isRoleActive(r) && ((r.level === "regional" && r.association_id === assocId) || (r.level === "institutional" && r.institution_id === institutionId)),

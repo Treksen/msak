@@ -270,7 +270,7 @@ export function createDemoApi(): Api {
   const canViewMember = (u: string, inst: number) =>
     isAdmin(u) || hasRole(u, "national") || hasRole(u, "regional", assocOf(inst)) || hasRole(u, "institutional", null, inst);
   const canVerify = (u: string, inst: number) =>
-    isAdmin(u) || hasRole(u, "regional", assocOf(inst)) || hasRole(u, "institutional", null, inst);
+    isAdmin(u) || hasRole(u, "national") || hasRole(u, "regional", assocOf(inst)) || hasRole(u, "institutional", null, inst);
   /** Delete a login and profile; their roles and feedback go too, posts and churches stay without the name. */
   const removeAccount = (id: string) => {
     s.users = s.users.filter((x) => x.id !== id);
@@ -280,7 +280,7 @@ export function createDemoApi(): Api {
   };
   const isActiveLeader = (u: string) => s.roles.some((r) => r.user_id === u && isRoleActive(r));
   const canReviewPast = (u: string, r: PastRole) =>
-    r.user_id !== u && (isAdmin(u) || (r.level !== "national" && hasRole(u, "regional", r.association_id)));
+    r.user_id !== u && (isAdmin(u) || hasRole(u, "national") || (r.level !== "national" && hasRole(u, "regional", r.association_id)));
   const requireAdmin = () => {
     const u = me();
     if (!isAdmin(u)) throw new Error("Administrator permission required.");
@@ -468,7 +468,7 @@ export function createDemoApi(): Api {
     async listLeaderRoles() {
       const u = me();
       return s.roles
-        .filter((r) => r.user_id !== u && (isAdmin(u) || (r.level === "institutional" && hasRole(u, "regional", r.association_id))))
+        .filter((r) => r.user_id !== u && (isAdmin(u) || hasRole(u, "national") || (r.level === "institutional" && hasRole(u, "regional", r.association_id))))
         .map((r) => {
           const p = profileOf(r.user_id);
           return { ...r, person: p ? { full_name: p.full_name, phone: p.phone, institution_id: p.institution_id } : null };
@@ -483,7 +483,7 @@ export function createDemoApi(): Api {
         throw new Error("That request is no longer waiting.");
       }
       if (r.user_id === u) throw new Error("You cannot review your own request.");
-      if (!(isAdmin(u) || (r.level === "institutional" && hasRole(u, "regional", r.association_id)))) {
+      if (!(isAdmin(u) || hasRole(u, "national") || (r.level === "institutional" && hasRole(u, "regional", r.association_id)))) {
         throw new Error("You are not allowed to review this request.");
       }
       const today = kenyaToday();
