@@ -8,6 +8,7 @@ import { makeLookup } from "../lib/directory";
 import { usePortalTheme } from "../lib/theme";
 import { Avatar } from "./Avatar";
 import { DemoBanner } from "./DemoBanner";
+import { CookieNotice } from "./CookieNotice";
 import { Spinner } from "./ui";
 import { isRoleActive, roleState } from "../lib/academic";
 import { useNoIndex } from "../lib/seo";
@@ -161,6 +162,7 @@ export function PortalLayout() {
   return (
     <div className="flex min-h-dvh flex-col">
       <DemoBanner />
+      <CookieNotice aboveTabs />
       <NavProgress active={navigation.state === "loading"} />
       <div className="flex flex-1">
         <aside className="sticky top-0 hidden h-dvh w-[272px] flex-none overflow-y-auto bg-navy-900 lg:block">{Sidebar}</aside>

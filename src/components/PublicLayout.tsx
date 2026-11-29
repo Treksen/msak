@@ -7,6 +7,7 @@ import { Logo } from "./Brand";
 import { useAuth } from "../lib/auth";
 import { policyList } from "../lib/policies";
 import { DemoBanner } from "./DemoBanner";
+import { CookieNotice } from "./CookieNotice";
 
 const nav = [
   { to: "/", label: "Home" },
@@ -286,6 +287,7 @@ export function PublicLayout() {
       </footer>
 
       <DemoBanner floating />
+      <CookieNotice />
     </div>
   );
 }
