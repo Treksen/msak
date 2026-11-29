@@ -369,7 +369,7 @@ export function RegisterPage() {
               error={errors.institution_id}
               disabled={!f.county_id}
               onChange={(e) => set("institution_id", e.target.value)}
-              hint="Not listed? Choose the closest and tell us in Help & feedback after you join."
+              hint="Not listed? Choose the closest and inform us."
             >
               <option value="">Choose institution</option>
               {institutions.map((i) => (
