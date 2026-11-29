@@ -49,6 +49,7 @@ const router = createBrowserRouter([
       { path: "feedback", lazy: page(() => import("./pages/portal/Feedback"), "FeedbackPage") },
       { path: "leaders", lazy: page(() => import("./pages/portal/Leaders"), "LeadersPage") },
       { path: "members", lazy: page(() => import("./pages/portal/Members"), "MembersPage") },
+      { path: "campus", lazy: page(() => import("./pages/portal/CampusMembers"), "CampusMembersPage") },
       { path: "admin", lazy: page(() => import("./pages/portal/Admin"), "AdminPage") },
       { path: "admin/directory", lazy: page(() => import("./pages/portal/AdminDirectory"), "AdminDirectoryPage") },
       { path: "admin/activity", lazy: page(() => import("./pages/portal/AdminLogs"), "ActivityLogPage") },

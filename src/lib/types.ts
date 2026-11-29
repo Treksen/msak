@@ -81,6 +81,18 @@ export type Me = {
   isAdmin: boolean;
 };
 
+/** A fellow member as shown on the campus directory — no contact details. */
+export type CampusMember = {
+  id: string;
+  full_name: string;
+  photo_path: string | null;
+  course: string;
+  year_of_study: number;
+  expected_completion_year: number;
+  leader_level: LeaderLevel | null;
+  leader_position: string | null;
+};
+
 export type Audience = LeaderLevel | "alumni";
 
 export type Announcement = {

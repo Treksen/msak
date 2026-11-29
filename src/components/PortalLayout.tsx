@@ -1,7 +1,7 @@
 import { useEffect, useState, type ComponentType } from "react";
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate, useNavigation } from "react-router";
 import { NavProgress } from "./PageLoading";
-import { Activity, AlertTriangle, Award, BadgeCheck, Building2, FileText, History, Home, LogOut, MapPin, Megaphone, Menu, MessageSquare, Settings, SlidersHorizontal, User, Users, X } from "lucide-react";
+import { Activity, AlertTriangle, Award, BadgeCheck, Building2, FileText, History, Home, LogOut, MapPin, Megaphone, Menu, MessageSquare, Settings, SlidersHorizontal, User, Users, UsersRound, X } from "lucide-react";
 import { useAuth, permissions } from "../lib/auth";
 import { api } from "../lib/api";
 import { makeLookup } from "../lib/directory";
@@ -64,6 +64,8 @@ export function PortalLayout() {
     { to: "/app/announcements", label: "Announcements", icon: Megaphone },
     { to: "/app/churches", label: "Churches", icon: MapPin },
     { to: "/app/documents", label: "Documents", icon: FileText },
+    // ordinary confirmed members: a read-only directory of their own campus (leaders use "Members in my scope")
+    ...(!perms.canSeeMembers && me.profile?.verification === "verified" ? [{ to: "/app/campus", label: "Campus members", icon: UsersRound }] : []),
     ...(me.profile
       ? [
           { to: "/app/leadership", label: "My leadership", icon: Award },

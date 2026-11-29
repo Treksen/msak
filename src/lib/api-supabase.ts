@@ -11,6 +11,7 @@ import type {
   AuditEntry,
   ErrorEntry,
   DocumentItem,
+  CampusMember,
   FeedbackItem,
   HomeBanner,
   LeaderRole,
@@ -311,6 +312,10 @@ export function createSupabaseApi(sb: SupabaseClient): Api {
 
     async sendFeedback(rating, message) {
       check(await sb.from("feedback").insert({ user_id: await uid(), rating, message: message.trim() }));
+    },
+
+    async institutionMembers() {
+      return (check(await sb.rpc("institution_members")) ?? []) as CampusMember[];
     },
 
     async listFeedback() {

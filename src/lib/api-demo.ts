@@ -755,6 +755,30 @@ export function createDemoApi(): Api {
       save();
     },
 
+    async institutionMembers() {
+      const mine = profileOf(me());
+      if (!mine || mine.verification !== "verified" || mine.institution_id == null) return [];
+      const rank = { national: 1, regional: 2, institutional: 3 } as const;
+      return s.profiles
+        .filter((p) => p.verification === "verified" && p.institution_id === mine.institution_id)
+        .sort((a, b) => a.full_name.localeCompare(b.full_name))
+        .map((p) => {
+          const role = s.roles
+            .filter((r) => r.user_id === p.id && isRoleActive(r))
+            .sort((a, b) => rank[a.level] - rank[b.level])[0];
+          return {
+            id: p.id,
+            full_name: p.full_name,
+            photo_path: p.photo_path ?? null,
+            course: p.course,
+            year_of_study: p.year_of_study,
+            expected_completion_year: p.expected_completion_year,
+            leader_level: role?.level ?? null,
+            leader_position: role?.position ?? null,
+          };
+        });
+    },
+
     async listFeedback() {
       const u = me();
       return s.feedback

@@ -15,6 +15,7 @@ import type {
   DemoPersona,
   Directory,
   DocumentItem,
+  CampusMember,
   FeedbackItem,
   HomeBanner,
   HomeBannerInput,
@@ -89,6 +90,8 @@ export interface Api {
 
   sendFeedback(rating: number, message: string): Promise<void>;
   listFeedback(): Promise<FeedbackItem[]>;
+  /** Confirmed members at your own institution (for members; no contact details). */
+  institutionMembers(): Promise<CampusMember[]>;
 
   /** Members in your scope. Administrators can ask for login emails too. */
   listMembers(opts?: { emails?: boolean }): Promise<MemberRow[]>;
