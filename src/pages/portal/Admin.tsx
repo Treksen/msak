@@ -9,6 +9,7 @@ import type { FeedbackItem, HomeBanner } from "../../lib/types";
 import { bannerStatus, formatEventDates, fromLocalInput, toLocalInput } from "../../lib/banners";
 import { HomeBannerStrip } from "../../components/HomeBanner";
 import { AdminDashboardPanel } from "../../components/AdminDashboard";
+import { Avatar } from "../../components/Avatar";
 import { Alert, EmptyState, Modal, PageHeader, SelectInput, TextInput } from "../../components/ui";
 
 export function AdminPage() {
@@ -77,6 +78,13 @@ export function AdminPage() {
           <ul className="divide-y divide-[#efebe0]">
             {feedback.map((f) => (
               <li key={f.id} className="px-5 py-4">
+                <div className="mb-2 flex items-center gap-3">
+                  <Avatar name={f.full_name ?? "MSAK"} path={f.photo_path} size={36} />
+                  <div className="min-w-0">
+                    <p className="font-semibold text-navy-900">{f.full_name ?? "MSAK administrator"}</p>
+                    <p className="text-[13px] text-muted">{f.full_name ? (lookup.institution(f.institution_id)?.name ?? "Campus not set") : "No member profile"}</p>
+                  </div>
+                </div>
                 <p className="flex items-center gap-2 text-[13px] text-muted">
                   <span className="flex" aria-label={`${f.rating} out of 5`}>
                     {[1, 2, 3, 4, 5].map((n) => (

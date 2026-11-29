@@ -314,8 +314,21 @@ export function createSupabaseApi(sb: SupabaseClient): Api {
     },
 
     async listFeedback() {
-      const rows = check(await sb.from("feedback").select("*").order("created_at", { ascending: false }));
-      return (rows ?? []) as FeedbackItem[];
+      const rows = ((check(await sb.from("feedback").select("*").order("created_at", { ascending: false })) ?? []) as FeedbackItem[]);
+      const ids = [...new Set(rows.map((r) => r.user_id))];
+      if (!ids.length) return rows;
+      // sender's name and campus (admins can read all profiles; others only see their own feedback anyway)
+      const people = (check(await sb.from("profiles").select("id, full_name, institution_id, photo_path").in("id", ids)) ?? []) as {
+        id: string;
+        full_name: string;
+        institution_id: number | null;
+        photo_path: string | null;
+      }[];
+      const byId = new Map(people.map((p) => [p.id, p]));
+      return rows.map((r) => {
+        const p = byId.get(r.user_id);
+        return { ...r, full_name: p?.full_name ?? null, institution_id: p?.institution_id ?? null, photo_path: p?.photo_path ?? null };
+      });
     },
 
     async listMembers(opts = {}) {

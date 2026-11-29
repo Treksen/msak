@@ -757,7 +757,13 @@ export function createDemoApi(): Api {
 
     async listFeedback() {
       const u = me();
-      return s.feedback.filter((f) => isAdmin(u) || f.user_id === u).sort((a, b) => b.created_at.localeCompare(a.created_at));
+      return s.feedback
+        .filter((f) => isAdmin(u) || f.user_id === u)
+        .sort((a, b) => b.created_at.localeCompare(a.created_at))
+        .map((f) => {
+          const p = s.profiles.find((x) => x.id === f.user_id);
+          return { ...f, full_name: p?.full_name ?? null, institution_id: p?.institution_id ?? null, photo_path: p?.photo_path ?? null };
+        });
     },
 
     async listMembers(opts = {}) {

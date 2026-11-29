@@ -169,6 +169,10 @@ export type FeedbackItem = {
   rating: number;
   message: string;
   created_at: string;
+  /** Who sent it (filled in for admins; empty when the sender has no member profile, e.g. an admin). */
+  full_name?: string | null;
+  institution_id?: number | null;
+  photo_path?: string | null;
 };
 
 export type MemberRow = Profile & {

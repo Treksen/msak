@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useAlumniNotice } from "../../lib/alumniNotice";
 import { Link } from "react-router";
 import { ArrowRight, BadgeCheck, Crosshair, MapPin, Megaphone } from "lucide-react";
 import { api } from "../../lib/api";
@@ -27,23 +28,7 @@ export function OverviewPage() {
   const pendingMine = me.roles.filter((r) => r.status === "pending");
   const expiredMine = me.roles.filter((r) => roleState(r) === "expired");
   const alumni = isAlumni(profile);
-  // "You're now alumni" notice: hidden once they confirm (tied to the completion year, so it returns if that changes)
-  const alumniKey = `msak-alumni-ok-${me.userId}-${profile?.expected_completion_year ?? ""}`;
-  const [alumniOk, setAlumniOk] = useState(() => {
-    try {
-      return !!localStorage.getItem(alumniKey);
-    } catch {
-      return false;
-    }
-  });
-  const confirmAlumni = () => {
-    try {
-      localStorage.setItem(alumniKey, "yes");
-    } catch {
-      /* ignore */
-    }
-    setAlumniOk(true);
-  };
+  const [alumniOk, confirmAlumni] = useAlumniNotice(me.userId, profile);
   // Alumni: ask once whether they served as leaders (hidden after they add one or say no)
   const promptKey = `msak-past-prompt-${me.userId}`;
   const [askPast, setAskPast] = useState(false);

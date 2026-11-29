@@ -6,6 +6,7 @@ import { useAuth, useMe } from "../../lib/auth";
 import { usePortal } from "../../lib/portal";
 import { formatDate } from "../../lib/format";
 import { isAlumni } from "../../lib/academic";
+import { useAlumniNotice } from "../../lib/alumniNotice";
 import { squarePhoto } from "../../lib/image";
 import type { Gender } from "../../lib/types";
 import { Alert, PageHeader, SelectInput, TextInput } from "../../components/ui";
@@ -16,6 +17,7 @@ export function ProfilePage() {
   const { refresh } = useAuth();
   const { lookup } = usePortal();
   const p = me.profile;
+  const [alumniOk, okAlumni] = useAlumniNotice(me.userId, p);
   const [assocId, setAssocId] = useState<number | null>(lookup.associationOfInstitution(p?.institution_id)?.id ?? null);
   const [countyId, setCountyId] = useState<number | null>(lookup.countyOfInstitution(p?.institution_id)?.id ?? null);
   const [instId, setInstId] = useState<number | null>(p?.institution_id ?? null);
@@ -61,11 +63,18 @@ export function ProfilePage() {
     <div className="flex flex-col gap-8">
       <PageHeader title="My profile">Keep your details current so you receive the right announcements.</PageHeader>
 
-      {isAlumni(p) && (
+      {isAlumni(p) && !alumniOk && (
         <Alert tone="info">
-          <strong>You're now alumni</strong> (completion year {p.expected_completion_year}). You receive national, regional and alumni
-          announcements. Still studying — repeating a year or deferred? Update your <strong>expected completion year</strong> below and
-          you'll be a student again.
+          <span className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <span>
+              <strong>You're now alumni</strong> (completion year {p.expected_completion_year}). You receive national, regional and alumni
+              announcements. Still studying — repeating a year or deferred? Update your <strong>expected completion year</strong> below and
+              you'll be a student again.
+            </span>
+            <button type="button" className="btn btn-primary btn-sm flex-none" onClick={okAlumni}>
+              Got it
+            </button>
+          </span>
         </Alert>
       )}
 
