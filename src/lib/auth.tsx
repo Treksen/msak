@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type Context, type ReactNode } from "react";
 import { api } from "./api";
+import { noteDevice } from "./device";
 import type { Audience, Directory, LeaderLevel, LeaderRole, Me } from "./types";
 import { isRoleActive } from "./academic";
 
@@ -24,7 +25,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(async () => {
     try {
-      setMe(await api.getMe());
+      const m = await api.getMe();
+      setMe(m);
+      if (m) void noteDevice(m.userId);
     } catch {
       setMe(null);
     }

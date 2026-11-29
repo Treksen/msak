@@ -28,8 +28,7 @@ function AdminLogsPage({ tab }: { tab: "activity" | "errors" }) {
   return (
     <div>
       <PageHeader eyebrow="Administrators only" title={tab === "errors" ? "Error log" : "Activity log"}>
-        Members and leaders never see these pages. Entries are kept until you clear them.
-      </PageHeader>
+              </PageHeader>
 
       {tab === "activity" ? <ActivityLog /> : <ErrorLog />}
       <PurgeLogs />

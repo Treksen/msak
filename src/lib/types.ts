@@ -79,6 +79,25 @@ export type Me = {
   profile: Profile | null;
   roles: LeaderRole[];
   isAdmin: boolean;
+  /** The one owner admin (sees Signed-in devices). */
+  isOwner?: boolean;
+};
+
+/** One signed-in device, for the admin page. */
+export type DeviceRow = {
+  id: number;
+  user_id: string;
+  full_name: string | null;
+  photo_path: string | null;
+  email: string | null;
+  is_admin: boolean;
+  user_agent: string | null;
+  ip: string | null;
+  city: string | null;
+  country: string | null;
+  first_seen: string;
+  last_seen: string;
+  signed_out_at: string | null;
 };
 
 /** A fellow member as shown on the campus directory — no contact details. */

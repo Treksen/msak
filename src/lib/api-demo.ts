@@ -238,6 +238,11 @@ function load(): State {
   return seed();
 }
 
+type DemoDevice = {
+  id: number; user_id: string; device_id: string; user_agent: string | null; ip: string | null;
+  city: string | null; country: string | null; first_seen: string; last_seen: string; signed_out_at: string | null;
+};
+
 export function createDemoApi(): Api {
   let s = load();
   const listeners = new Set<(id: string | null) => void>();
@@ -398,6 +403,7 @@ export function createDemoApi(): Api {
         profile: profileOf(s.session),
         roles: s.roles.filter((r) => r.user_id === s.session),
         isAdmin: isAdmin(s.session),
+        isOwner: isAdmin(s.session), // the demo has one admin, who is also the owner
       };
     },
 
@@ -753,6 +759,36 @@ export function createDemoApi(): Api {
     async sendFeedback(rating, message) {
       s.feedback.push({ id: newId(), user_id: me(), rating, message: message.trim(), created_at: now() });
       save();
+    },
+
+    async recordDevice(deviceId, city, country, signedOut = false) {
+      const u = me();
+      const list = ((s as unknown as { devices?: DemoDevice[] }).devices ??= []);
+      const now = new Date().toISOString();
+      const d = list.find((x) => x.user_id === u && x.device_id === deviceId);
+      if (signedOut) {
+        if (d) Object.assign(d, { signed_out_at: now, last_seen: now });
+      } else if (d) {
+        Object.assign(d, { last_seen: now, signed_out_at: null, city: city ?? d.city, country: country ?? d.country, user_agent: navigator.userAgent });
+      } else {
+        list.push({ id: list.length + 1, user_id: u, device_id: deviceId, user_agent: navigator.userAgent, ip: "127.0.0.1 (demo)", city, country, first_seen: now, last_seen: now, signed_out_at: null });
+      }
+      save();
+    },
+
+    async adminDevices() {
+      requireAdmin();
+      const list = (s as unknown as { devices?: DemoDevice[] }).devices ?? [];
+      return list
+        .map((d) => {
+          const p = s.profiles.find((x) => x.id === d.user_id);
+          return {
+            id: d.id, user_id: d.user_id, full_name: p?.full_name ?? null, photo_path: p?.photo_path ?? null,
+            email: null, is_admin: isAdmin(d.user_id), user_agent: d.user_agent, ip: d.ip, city: d.city, country: d.country,
+            first_seen: d.first_seen, last_seen: d.last_seen, signed_out_at: d.signed_out_at,
+          };
+        })
+        .sort((a, b) => b.last_seen.localeCompare(a.last_seen));
     },
 
     async institutionMembers() {

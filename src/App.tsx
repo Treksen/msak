@@ -53,6 +53,7 @@ const router = createBrowserRouter([
       { path: "admin", lazy: page(() => import("./pages/portal/Admin"), "AdminPage") },
       { path: "admin/directory", lazy: page(() => import("./pages/portal/AdminDirectory"), "AdminDirectoryPage") },
       { path: "admin/activity", lazy: page(() => import("./pages/portal/AdminLogs"), "ActivityLogPage") },
+      { path: "admin/devices", lazy: page(() => import("./pages/portal/AdminDevices"), "AdminDevicesPage") },
       { path: "admin/errors", lazy: page(() => import("./pages/portal/AdminLogs"), "ErrorLogPage") },
       // old address: /app/admin/logs?tab=errors
       { path: "admin/logs", lazy: page(() => import("./pages/portal/AdminLogs"), "OldLogsRedirect") },

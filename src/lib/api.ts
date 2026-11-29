@@ -16,6 +16,7 @@ import type {
   Directory,
   DocumentItem,
   CampusMember,
+  DeviceRow,
   FeedbackItem,
   HomeBanner,
   HomeBannerInput,
@@ -92,6 +93,10 @@ export interface Api {
   listFeedback(): Promise<FeedbackItem[]>;
   /** Confirmed members at your own institution (for members; no contact details). */
   institutionMembers(): Promise<CampusMember[]>;
+  /** Note the device you're signed in on (approximate town from the connection). */
+  recordDevice(deviceId: string, city: string | null, country: string | null, signedOut?: boolean): Promise<void>;
+  /** Admin: every signed-in device, most recently active first. */
+  adminDevices(): Promise<DeviceRow[]>;
 
   /** Members in your scope. Administrators can ask for login emails too. */
   listMembers(opts?: { emails?: boolean }): Promise<MemberRow[]>;

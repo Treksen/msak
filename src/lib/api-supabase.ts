@@ -12,6 +12,7 @@ import type {
   ErrorEntry,
   DocumentItem,
   CampusMember,
+  DeviceRow,
   FeedbackItem,
   HomeBanner,
   LeaderRole,
@@ -91,6 +92,14 @@ export function createSupabaseApi(sb: SupabaseClient): Api {
     },
 
     async signOut() {
+      try {
+        const id = localStorage.getItem("msak-device-id");
+        if (id) await sb.rpc("record_device", { p_device_id: id, p_signed_out: true });
+        // next sign-in on this device is recorded straight away
+        Object.keys(localStorage).filter((k) => k.startsWith("msak-device-seen-")).forEach((k) => localStorage.removeItem(k));
+      } catch {
+        /* still sign out */
+      }
       const { error } = await sb.auth.signOut();
       await clearOfflineData();
       if (error) throw new Error(error.message);
@@ -111,7 +120,7 @@ export function createSupabaseApi(sb: SupabaseClient): Api {
       const [p, r, a] = await Promise.all([
         sb.from("profiles").select("*").eq("id", user.id).maybeSingle(),
         sb.from("leader_roles").select("*").eq("user_id", user.id).order("requested_at", { ascending: false }),
-        sb.from("admins").select("user_id").eq("user_id", user.id).maybeSingle(),
+        sb.from("admins").select("*").eq("user_id", user.id).maybeSingle(), // "*" so it still works before step 19 adds is_owner
       ]);
       return {
         userId: user.id,
@@ -119,6 +128,7 @@ export function createSupabaseApi(sb: SupabaseClient): Api {
         profile: (check(p) as Profile | null) ?? null,
         roles: (check(r) as LeaderRole[]) ?? [],
         isAdmin: !!check(a),
+        isOwner: !!(check(a) as { is_owner?: boolean } | null)?.is_owner,
       };
     },
 
@@ -326,6 +336,14 @@ export function createSupabaseApi(sb: SupabaseClient): Api {
 
     async sendFeedback(rating, message) {
       check(await sb.from("feedback").insert({ user_id: await uid(), rating, message: message.trim() }));
+    },
+
+    async recordDevice(deviceId, city, country, signedOut = false) {
+      check(await sb.rpc("record_device", { p_device_id: deviceId, p_city: city, p_country: country, p_signed_out: signedOut }));
+    },
+
+    async adminDevices() {
+      return (check(await sb.rpc("admin_devices")) ?? []) as DeviceRow[];
     },
 
     async institutionMembers() {
