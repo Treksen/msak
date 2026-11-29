@@ -27,6 +27,16 @@ function check<R extends { data: unknown; error: { message: string } | null }>(r
   return res.data;
 }
 
+
+/** Offline copies of portal data (announcements, member lists…) must not outlive the session on a shared device. */
+async function clearOfflineData() {
+  try {
+    if (typeof caches !== "undefined") await caches.delete("supabase-rest");
+  } catch {
+    /* nothing cached, or storage blocked */
+  }
+}
+
 export function createSupabaseApi(sb: SupabaseClient): Api {
   const siteUrl = () => window.location.origin;
 
@@ -55,7 +65,10 @@ export function createSupabaseApi(sb: SupabaseClient): Api {
 
     onAuthChange(cb) {
       sb.auth.getSession().then(({ data }) => cb(data.session?.user.id ?? null));
-      const { data } = sb.auth.onAuthStateChange((_event, session) => cb(session?.user.id ?? null));
+      const { data } = sb.auth.onAuthStateChange((event, session) => {
+        if (event === "SIGNED_OUT") void clearOfflineData();
+        cb(session?.user.id ?? null);
+      });
       return () => data.subscription.unsubscribe();
     },
 
@@ -79,6 +92,7 @@ export function createSupabaseApi(sb: SupabaseClient): Api {
 
     async signOut() {
       const { error } = await sb.auth.signOut();
+      await clearOfflineData();
       if (error) throw new Error(error.message);
     },
 

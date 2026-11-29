@@ -92,7 +92,7 @@ export function PastLeadershipSection() {
       </div>
       <p className="text-sm text-body">
         Positions you held in MSAK before — on your campus, in your region or nationally. A regional leader (or the national office for national
-        positions) confirms each one. This is a record of service; it doesn't give posting rights.
+        positions) confirms each one.
       </p>
       {error && <Alert tone="error">{error}</Alert>}
       {rows && rows.length > 0 && (

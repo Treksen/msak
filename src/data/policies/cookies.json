@@ -1,0 +1,60 @@
+{
+  "title": "Cookie Policy",
+  "version": "1.0",
+  "lastUpdated": "2026-11-29",
+  "description": "What the MSAK website stores on your phone or computer, and why.",
+  "sections": [
+    {
+      "heading": "1. About this policy",
+      "paragraphs": [
+        "This policy explains the cookies and similar technologies used on msak.online and the MSAK member portal. \"Similar technologies\" means small pieces of information the website saves in your browser (browser storage) and copies of the app saved for offline use.",
+        "It should be read together with the Privacy Notice, which explains what personal information MSAK collects and how it is used."
+      ]
+    },
+    {
+      "heading": "2. No advertising or tracking",
+      "paragraphs": [
+        "MSAK does not use advertising cookies, analytics or tracking tools, and does not follow you across other websites. Nothing stored on your device is sold or shared for marketing.",
+        "Everything listed below is either needed for the website to work or remembers a choice you made. For that reason the website does not show a cookie banner, and you are not asked to accept cookies."
+      ]
+    },
+    {
+      "heading": "3. What is stored on your device",
+      "bullets": [
+        "Your sign-in session: keeps you signed in to the member portal so you don't have to log in on every visit. It is removed when you sign out.",
+        "Appearance: whether you chose light mode, dark mode or to match your device (Settings → Appearance).",
+        "Map view: whether you last used the street map or the satellite view on the church map.",
+        "Notices you've dealt with: for example, that you dismissed the \"install the app\" suggestion or acknowledged the alumni notice, so they aren't shown again on that device.",
+        "A short-lived marker used to reload the page once after the website is updated. It is cleared when you close the tab.",
+        "An offline copy of the app: the website's own files, photos, fonts and map areas you have viewed, so it loads quickly and works on a weak connection. While you are signed in, recent portal information you opened (such as announcements) is also kept for offline viewing for up to 7 days; it is deleted when you sign out."
+      ]
+    },
+    {
+      "heading": "4. Other services the website connects to",
+      "paragraphs": [
+        "To show the website, your browser also connects to services MSAK uses. They receive the technical details any website visit involves, such as your IP address and browser type, under their own privacy policies:"
+      ],
+      "bullets": [
+        "Supabase: member accounts, sign-in and the portal database.",
+        "Vercel: hosts the website.",
+        "Google Fonts: provides the lettering used on the site.",
+        "Esri (ArcGIS) and OpenStreetMap: provide the church map's street and satellite images.",
+        "Resend: sends account emails, such as password-reset links."
+      ]
+    },
+    {
+      "heading": "5. Your choices",
+      "paragraphs": [
+        "You can clear everything the website has stored by clearing this site's data in your browser settings (often under \"Site settings\" or \"Cookies and site data\"). You will then be signed out, and your appearance and map choices will return to the defaults.",
+        "If you block storage for msak.online, the public pages still work, but you won't be able to stay signed in to the member portal.",
+        "On a shared or public device, always sign out when you finish."
+      ]
+    },
+    {
+      "heading": "6. Changes and contact",
+      "paragraphs": [
+        "This policy may be updated when the website changes. Check the version and last-updated date above. Questions can be directed to the MSAK leadership or the administrator responsible for the portal, including through Help & feedback in the member portal."
+      ]
+    }
+  ]
+}

@@ -1,5 +1,6 @@
 import announcements from "../data/policies/announcements.json";
 import community from "../data/policies/community.json";
+import cookies from "../data/policies/cookies.json";
 import leadership from "../data/policies/leadership.json";
 import membership from "../data/policies/membership.json";
 import privacy from "../data/policies/privacy.json";
@@ -21,6 +22,7 @@ export const policies: Record<string, PolicyDocument> = {
   leadership,
   announcements,
   community,
+  cookies,
 };
 
 export const policyList = Object.entries(policies).map(([slug, doc]) => ({ slug, title: doc.title, description: doc.description }));

@@ -18,6 +18,9 @@ export function ProfilePage() {
   const { lookup } = usePortal();
   const p = me.profile;
   const [alumniOk, okAlumni] = useAlumniNotice(me.userId, p);
+  // follows the completion year as it's typed: past years make the member alumni
+  const [doneYear, setDoneYear] = useState(String(p?.expected_completion_year ?? ""));
+  const alumniNow = !!doneYear && isAlumni({ expected_completion_year: Number(doneYear) });
   const [assocId, setAssocId] = useState<number | null>(lookup.associationOfInstitution(p?.institution_id)?.id ?? null);
   const [countyId, setCountyId] = useState<number | null>(lookup.countyOfInstitution(p?.institution_id)?.id ?? null);
   const [instId, setInstId] = useState<number | null>(p?.institution_id ?? null);
@@ -83,7 +86,7 @@ export function ProfilePage() {
       <form onSubmit={save} className="card grid gap-4 p-5 sm:grid-cols-2 sm:p-6">
         <h2 className="font-serif text-xl font-semibold text-navy-900 sm:col-span-2">Personal details</h2>
         <TextInput label="Full name" name="full_name" defaultValue={p.full_name} required minLength={2} maxLength={120} />
-        <TextInput label="Email" value={me.email ?? ""} disabled hint="Email wrong? Tell MSAK in Help & feedback (or ask your campus leader) and an administrator will correct it; your password stays the same." />
+        <TextInput label="Email" value={me.email ?? ""} disabled hint="" />
         <TextInput label="Phone" name="phone" type="tel" defaultValue={p.phone} required />
         <SelectInput label="Gender" name="gender" defaultValue={p.gender}>
           <option>Male</option>
@@ -146,8 +149,24 @@ export function ProfilePage() {
           <TextInput label="Course" name="course" defaultValue={p.course} required />
         </div>
         <TextInput label="Year of admission" name="admission_year" type="number" defaultValue={p.admission_year} required />
-        <TextInput label="Current year of study" name="year_of_study" type="number" min={1} max={10} defaultValue={p.year_of_study} required />
-        <TextInput label="Expected completion year" name="expected_completion_year" type="number" defaultValue={p.expected_completion_year} required />
+        {alumniNow ? (
+          <>
+            {/* alumni have no current year; keep the last one on record */}
+            <input type="hidden" name="year_of_study" value={p.year_of_study} />
+            <TextInput label="Current year of study" value="Alumni" disabled hint={`Completed in ${doneYear}.`} />
+          </>
+        ) : (
+          <TextInput label="Current year of study" name="year_of_study" type="number" min={1} max={10} defaultValue={p.year_of_study} required />
+        )}
+        <TextInput
+          label={alumniNow ? "Year you completed" : "Expected completion year"}
+          name="expected_completion_year"
+          type="number"
+          value={doneYear}
+          onChange={(e) => setDoneYear(e.target.value)}
+          hint={alumniNow ? "Still studying? Change this to the year you'll finish." : undefined}
+          required
+        />
 
         {movingCampus && hasCampusRole && (
           <div className="sm:col-span-2">
@@ -166,10 +185,6 @@ export function ProfilePage() {
         </div>
       </form>
 
-      <p className="text-sm text-muted">
-        Leader roles and past positions are under <Link to="/app/leadership">My leadership</Link> and{" "}
-        <Link to="/app/past-leadership">Past leadership</Link>. Password and dark mode are in <Link to="/app/settings">Settings</Link>.
-      </p>
     </div>
   );
 }

@@ -6,7 +6,7 @@ import { NotFoundPage } from "./NotFound";
 import { useSeo } from "../../lib/seo";
 
 export function PoliciesPage() {
-  useSeo({ title: "Policies", description: "MSAK's terms, privacy policy, membership, leadership, announcements and community guidelines.", path: "/policies" });
+  useSeo({ title: "Policies", description: "MSAK's terms, privacy policy, cookie policy, membership, leadership, announcements and community guidelines.", path: "/policies" });
   return (
     <div className="container-page py-10 lg:py-14">
       <p className="eyebrow mb-1">Policies and terms</p>
