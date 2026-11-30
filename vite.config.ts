@@ -73,7 +73,7 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
-      registerType: "autoUpdate",
+      registerType: "prompt", // we decide when to switch (see src/lib/appUpdate.ts) so nobody loses a half-filled form
       includeAssets: ["favicon-32.png", "favicon-64.png", "icons/apple-touch-icon.png", "brand/msak-crest-128.webp"],
       manifest: {
         name: "MSAK — Messianic Students Association of Kenya",

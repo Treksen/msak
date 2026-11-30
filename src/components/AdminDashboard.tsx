@@ -1,4 +1,5 @@
 import { useEffect, useState, type FocusEvent, type MouseEvent, type ReactNode } from "react";
+import { useLive } from "../lib/live";
 import { Link } from "react-router";
 import { Activity, AlertTriangle, BadgeCheck, GraduationCap, MapPin, Users } from "lucide-react";
 import { api, errorMessage } from "../lib/api";
@@ -26,6 +27,9 @@ export function AdminDashboardPanel() {
       .then(setData)
       .catch((e) => setError(errorMessage(e)));
   }, []);
+  useLive(["profiles", "leader_roles", "churches", "announcements", "church_reports"], () =>
+    api.adminDashboard().then(setData).catch(() => undefined),
+  );
 
   if (error) return <Alert tone="error">The dashboard couldn't load: {error}</Alert>;
   if (!data) return <Spinner label="Loading the dashboard…" />;

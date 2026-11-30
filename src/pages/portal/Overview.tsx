@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useLive } from "../../lib/live";
 import { useAlumniNotice } from "../../lib/alumniNotice";
 import { Link } from "react-router";
 import { ArrowRight, BadgeCheck, Crosshair, MapPin, Megaphone } from "lucide-react";
@@ -55,13 +56,15 @@ export function OverviewPage() {
   const [newMembers, setNewMembers] = useState(0);
   const canConfirmMembers = me.isAdmin || me.roles.some((r) => isRoleActive(r));
 
+  const [tick, setTick] = useState(0);
+  useLive(["announcements", "churches", "leader_roles", "profiles"], () => setTick((t) => t + 1));
   useEffect(() => {
     document.title = "Overview — MSAK";
     api.listAnnouncements().then(setFeed).catch(() => setFeed([]));
     api.listChurches().then(setChurches).catch(() => setChurches([]));
     if (perms.canReviewLeaders) api.listLeaderRoles().then(setRequests).catch(() => setRequests([]));
     if (canConfirmMembers) api.countPendingMembers().then(setNewMembers).catch(() => setNewMembers(0));
-  }, [perms.canReviewLeaders, canConfirmMembers]);
+  }, [perms.canReviewLeaders, canConfirmMembers, tick]);
 
   async function findNearest() {
     setLocError(null);

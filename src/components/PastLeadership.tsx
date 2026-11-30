@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useLive } from "../lib/live";
 import { pastTermYears, termLabel, termSpan } from "../lib/terms";
 import { Check, Eye, EyeOff, Pencil, Plus, Trash2, X } from "lucide-react";
 import { api, errorMessage } from "../lib/api";
@@ -42,6 +43,7 @@ export function PastLeadershipSection() {
       .catch((e) => setError(errorMessage(e)));
   }, [me.userId]);
   useEffect(load, [load]);
+  useLive(["past_roles"], load);
 
   // arriving from the dashboard prompt (/app/past-leadership#past-leadership): scroll here and open the form
   useEffect(() => {

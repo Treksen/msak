@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { useLive } from "../../lib/live";
 import { Link, Navigate } from "react-router";
 import { BadgeCheck, Building2, FileText, MapPin, Megaphone, Pencil, Plus, ScrollText, Star, Trash2, Users } from "lucide-react";
 import { api, errorMessage } from "../../lib/api";
@@ -17,10 +18,15 @@ export function AdminPage() {
   const { reloadDirectory } = useAuth();
   const [feedback, setFeedback] = useState<FeedbackItem[] | null>(null);
 
+  const loadFeedback = () => {
+    if (perms.isAdmin) api.listFeedback().then(setFeedback).catch(() => setFeedback([]));
+  };
   useEffect(() => {
     document.title = "Administration — MSAK";
-    if (perms.isAdmin) api.listFeedback().then(setFeedback).catch(() => setFeedback([]));
+    loadFeedback();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [perms.isAdmin]);
+  useLive(["feedback"], loadFeedback);
 
   if (!perms.isAdmin) return <Navigate to="/app" replace />;
 
@@ -201,6 +207,7 @@ function BannerManager() {
   useEffect(() => {
     void load();
   }, []);
+  useLive(["home_banners"], load);
 
   const statusCls: Record<string, string> = { Live: "badge-ok", Scheduled: "badge-region", Hidden: "badge-muted", Ended: "badge-muted" };
 

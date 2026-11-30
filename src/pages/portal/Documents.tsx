@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useLive } from "../../lib/live";
 import { Download, FileText, Pencil, Trash2, Upload } from "lucide-react";
 import { api, errorMessage } from "../../lib/api";
 import { usePortal } from "../../lib/portal";
@@ -26,6 +27,7 @@ export function DocumentsPage() {
     document.title = "Documents — MSAK";
     load();
   }, [load]);
+  useLive(["documents"], load);
 
   async function open(doc: DocumentItem) {
     try {

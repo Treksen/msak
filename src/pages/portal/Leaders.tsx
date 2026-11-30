@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useLive } from "../../lib/live";
 import { currentTermYear, requestableTerms, termLabel, termRange, termText } from "../../lib/terms";
 import { Navigate, useSearchParams } from "react-router";
 import { ChevronDown, Phone } from "lucide-react";
@@ -60,6 +61,7 @@ export function LeadersPage() {
     document.title = "Leader approvals — MSAK";
     load();
   }, [load]);
+  useLive(["leader_roles", "past_roles", "profiles", "site_settings"], load);
 
   const [openPeople, setOpenPeople] = useState<Set<string>>(new Set());
   if (!perms.canReviewLeaders) return <Navigate to="/app" replace />;

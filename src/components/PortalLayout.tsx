@@ -1,4 +1,5 @@
 import { useEffect, useState, type ComponentType } from "react";
+import { useLive } from "../lib/live";
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate, useNavigation } from "react-router";
 import { NavProgress } from "./PageLoading";
 import { Activity, AlertTriangle, MonitorSmartphone, Award, BadgeCheck, Building2, FileText, History, Home, LogOut, MapPin, Megaphone, Menu, MessageSquare, Settings, SlidersHorizontal, User, Users, UsersRound, X } from "lucide-react";
@@ -26,6 +27,9 @@ export function PortalLayout() {
   usePortalTheme();
   const [pending, setPending] = useState(0);
   const [newMembers, setNewMembers] = useState(0);
+  // menu counts follow changes live
+  const [tick, setTick] = useState(0);
+  useLive(["leader_roles", "past_roles", "profiles"], () => setTick((t) => t + 1));
 
   const lookup = makeLookup(directory);
   const myAssoc = lookup.associationOfInstitution(me?.profile?.institution_id);
@@ -44,7 +48,7 @@ export function PortalLayout() {
       )
       .catch(() => setPending(0));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [me, location.pathname]);
+  }, [me, location.pathname, tick]);
 
   // New members waiting for confirmation (campus leaders, regional leaders, admins)
   const canConfirmMembers = !!me && (me.isAdmin || me.roles.some((r) => isRoleActive(r)));
@@ -55,7 +59,7 @@ export function PortalLayout() {
       .then(setNewMembers)
       .catch(() => setNewMembers(0));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [me, location.pathname]);
+  }, [me, location.pathname, tick]);
 
   if (me === undefined) return <Spinner label="Opening your portal…" />;
   if (me === null) return <Navigate to={`/login?next=${encodeURIComponent(location.pathname)}`} replace />;

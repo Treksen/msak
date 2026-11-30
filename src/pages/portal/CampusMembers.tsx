@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useLive } from "../../lib/live";
 import { Navigate } from "react-router";
 import { Search } from "lucide-react";
 import { api } from "../../lib/api";
@@ -25,6 +26,7 @@ export function CampusMembersPage() {
       .then(setRows)
       .catch(() => setFailed(true));
   }, []);
+  useLive(["profiles", "leader_roles"], () => api.institutionMembers().then(setRows).catch(() => undefined));
 
   const campus = lookup.institution(me.profile?.institution_id)?.name;
   const filtered = useMemo(() => {

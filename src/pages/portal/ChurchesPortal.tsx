@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useLive } from "../../lib/live";
 import { useSearchParams } from "react-router";
 import { api, errorMessage } from "../../lib/api";
 import { useMe } from "../../lib/auth";
@@ -43,6 +44,7 @@ export function ChurchesPortalPage() {
     document.title = "Churches — MSAK";
     load();
   }, [load]);
+  useLive(["churches", "church_reports"], load);
 
   const byId = new Map((churches ?? []).map((c) => [c.id, c]));
   const toResolve = reports.filter((r) => {

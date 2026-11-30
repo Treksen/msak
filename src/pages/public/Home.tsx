@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useLive } from "../../lib/live";
 import { WhatsAppButtons } from "../../components/WhatsAppGroups";
 import { Link } from "react-router";
 import { MapPin } from "lucide-react";
@@ -28,6 +29,8 @@ export function HomePage() {
     path: "/",
   });
 
+  const [tick, setTick] = useState(0);
+  useLive(["home_banners", "churches", "profiles"], () => setTick((t) => t + 1));
   useEffect(() => {
     api.getStats().then(setStats).catch(() => setStats(null));
     api
@@ -38,7 +41,7 @@ export function HomePage() {
       .listChurches()
       .then((rows) => setChurches(rows.filter((c) => c.status === "published")))
       .catch(() => setChurches([]));
-  }, []);
+  }, [tick]);
 
   const s: Stats = stats ?? {
     associations: directory?.associations.length ?? 8,

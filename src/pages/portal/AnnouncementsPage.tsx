@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useLive } from "../../lib/live";
 import { useSearchParams } from "react-router";
 import { Megaphone } from "lucide-react";
 import { api, errorMessage } from "../../lib/api";
@@ -36,6 +37,7 @@ export function AnnouncementsPage() {
     document.title = "Announcements — MSAK";
     load();
   }, [load]);
+  useLive(["announcements"], load);
 
   const shown = (items ?? []).filter((a) => filter === "all" || a.audience === filter);
   const closeComposer = () => setParams({}, { replace: true });

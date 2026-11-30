@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useLive } from "../../lib/live";
 import { Link, useNavigate } from "react-router";
 import { api, errorMessage } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
@@ -67,6 +68,7 @@ export function ChurchesPage() {
   useEffect(() => {
     load();
   }, [load]);
+  useLive(["churches"], load);
 
   return (
     <div className="container-page py-8 lg:py-10">

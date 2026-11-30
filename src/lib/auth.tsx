@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type Context, type ReactNode } from "react";
+import { useLive } from "./live";
 import { api } from "./api";
 import { noteDevice } from "./device";
 import type { Audience, Directory, LeaderLevel, LeaderRole, Me } from "./types";
@@ -46,6 +47,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void reloadDirectory();
     return api.onAuthChange(() => void refresh());
   }, [refresh, reloadDirectory]);
+  // a role approved or a membership confirmed shows up straight away (menus, permissions)
+  useLive(["leader_roles", "profiles"], refresh);
 
   const value = useMemo(
     () => ({ me, refresh, directory, directoryError, reloadDirectory }),

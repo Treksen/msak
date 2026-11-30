@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useLive } from "../../lib/live";
 import { Link } from "react-router";
 import { ChevronDown, Eye, EyeOff } from "lucide-react";
 import { api, errorMessage } from "../../lib/api";
@@ -70,6 +71,7 @@ export function PastLeadersPage() {
   useEffect(() => {
     void load();
   }, [isAdmin]);
+  useLive(["leader_roles", "past_roles", "profiles", "site_settings"], load);
 
   const years: Year[] = useMemo(() => {
     const list = dedupe(rows ?? []);

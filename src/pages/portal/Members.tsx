@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useLive } from "../../lib/live";
 import { Avatar } from "../../components/Avatar";
 import { Navigate } from "react-router";
 import { Check, Download, Mail, Pencil, Search, ShieldCheck, Trash2, UserCheck, X } from "lucide-react";
@@ -33,6 +34,7 @@ export function MembersPage() {
     document.title = "Members — MSAK";
     load();
   }, [load]);
+  useLive(["profiles", "leader_roles", "past_roles"], load);
 
   const year = new Date().getFullYear();
   const matches = (m: MemberRow, term: string) =>
