@@ -8,6 +8,7 @@ import { useAuth } from "../lib/auth";
 import { policyList } from "../lib/policies";
 import { DemoBanner } from "./DemoBanner";
 import { CookieNotice } from "./CookieNotice";
+import { WhatsAppFooterLinks } from "./WhatsAppGroups";
 
 const nav = [
   { to: "/", label: "Home" },
@@ -266,6 +267,7 @@ export function PublicLayout() {
               {pastLeadersOn && <li><Link to="/past-leaders" className="text-navy-100">Past leaders</Link></li>}
               <li><Link to="/register" className="text-navy-100">Become a member</Link></li>
               <li><Link to="/login" className="text-navy-100">Member login</Link></li>
+              <WhatsAppFooterLinks />
             </ul>
           </div>
           <div>

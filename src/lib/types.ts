@@ -62,10 +62,19 @@ export type LeaderRole = {
   requested_at: string;
   reviewed_at: string | null;
   review_note: string | null;
-  /** Approved roles are active until this date (31 August); then they must be renewed. */
+  /** Approved roles are active until this date (end of the term for their level); then they must be renewed. */
   term_ends_on: string | null;
-  /** Set while a renewal for the next year is waiting for approval. */
+  /** Set while a renewal for the next term is waiting for approval. */
   renewal_requested_at: string | null;
+  /** First year of the term held or asked for (2026 = 2026/27). Null on requests made before terms existed. */
+  term_year?: number | null;
+  /** Every term this role was held (a renewed role lists each year). */
+  served_years?: number[];
+  /** False when the term was filled in automatically and the leader may still pick it once. */
+  term_chosen?: boolean;
+  /** Shown on the public Past leaders page (default yes). */
+  show_publicly?: boolean;
+  hidden_by_admin?: boolean;
 };
 
 /** A role plus the person who holds or requested it (for reviewers). */
@@ -81,6 +90,24 @@ export type Me = {
   isAdmin: boolean;
   /** The one owner admin (sees Signed-in devices). */
   isOwner?: boolean;
+};
+
+/** One person in one term on the public Past leaders page. */
+export type YearLeader = {
+  term_year: number;
+  level: LeaderLevel;
+  association_code: string | null;
+  association_name: string | null;
+  institution_name: string | null;
+  full_name: string;
+  title: string;
+  /** In their current term right now. */
+  serving: boolean;
+  /** "role" = approved in the portal; "past" = added by the member under Past leadership. */
+  source: "role" | "past";
+  id: string;
+  /** Only ever true for administrators (hidden entries are left out for everyone else). */
+  hidden: boolean;
 };
 
 /** One signed-in device, for the admin page. */
@@ -230,6 +257,8 @@ export type SignUpInput = {
   expected_completion_year: number;
   leader_level: LeaderLevel | null;
   leader_position: string | null;
+  /** First year of the term asked for (2026 = 2026/27). */
+  leader_term_year?: number | null;
 };
 
 export type DemoPersona = "member" | "newcomer" | "institutional" | "regional" | "national" | "admin";

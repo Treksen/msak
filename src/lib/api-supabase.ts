@@ -13,6 +13,7 @@ import type {
   DocumentItem,
   CampusMember,
   DeviceRow,
+  YearLeader,
   FeedbackItem,
   HomeBanner,
   LeaderRole,
@@ -164,8 +165,8 @@ export function createSupabaseApi(sb: SupabaseClient): Api {
       if (old) await sb.storage.from("profile-photos").remove([old]);
     },
 
-    async requestLeaderRole(level, position) {
-      check(await sb.rpc("request_leader_role", { p_level: level, p_position: position }));
+    async requestLeaderRole(level, position, termYear) {
+      check(await sb.rpc("request_leader_role", { p_level: level, p_position: position, ...(termYear ? { p_term_year: termYear } : {}) }));
     },
 
     async listLeaderRoles() {
@@ -180,8 +181,10 @@ export function createSupabaseApi(sb: SupabaseClient): Api {
       return (rows ?? []) as LeaderRoleWithPerson[];
     },
 
-    async reviewLeaderRole(id, approve, note) {
-      check(await sb.rpc("review_leader_role", { p_role_id: id, p_approve: approve, p_note: note ?? null }));
+    async reviewLeaderRole(id, approve, note, termYear) {
+      check(
+        await sb.rpc("review_leader_role", { p_role_id: id, p_approve: approve, p_note: note ?? null, ...(termYear ? { p_term_year: termYear } : {}) }),
+      );
     },
 
     async revokeLeaderRole(id, note) {
@@ -426,8 +429,42 @@ export function createSupabaseApi(sb: SupabaseClient): Api {
       if (i.level !== "institutional") check(await sb.rpc("set_past_role_public", { p_id: id, p_show: i.show_publicly }));
     },
 
-    async updateLeaderRequest(id, position) {
-      check(await sb.rpc("update_leader_request", { p_role_id: id, p_position: position }));
+    async updateLeaderRequest(id, position, termYear) {
+      check(await sb.rpc("update_leader_request", { p_role_id: id, p_position: position, ...(termYear ? { p_term_year: termYear } : {}) }));
+    },
+
+    async setMyRoleTerm(id, termYear) {
+      check(await sb.rpc("set_my_role_term", { p_role_id: id, p_term_year: termYear }));
+    },
+
+    async setRolePublic(id, show) {
+      check(await sb.rpc("set_role_public", { p_role_id: id, p_public: show }));
+    },
+
+    async adminAddPastRole(memberId, input) {
+      check(
+        await sb.rpc("admin_add_past_role", {
+          p_member: memberId,
+          p_level: input.level,
+          p_institution_id: input.institution_id,
+          p_association_id: input.association_id,
+          p_position: input.position,
+          p_term_year: input.from_year,
+          p_show_publicly: input.show_publicly,
+        }),
+      );
+    },
+
+    async adminExtendRole(id) {
+      return check(await sb.rpc("admin_extend_role", { p_role_id: id })) as number;
+    },
+
+    async adminHideLeaderRole(id, hidden) {
+      check(await sb.rpc("admin_hide_leader_role", { p_role_id: id, p_hidden: hidden }));
+    },
+
+    async leadersByYear() {
+      return (check(await sb.rpc("public_leaders_by_year")) ?? []) as YearLeader[];
     },
 
     async withdrawLeaderRequest(id) {

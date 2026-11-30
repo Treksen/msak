@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { currentTermYear, pastTermYears, termEnd, termLabel, termRange } from "../lib/terms";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { api, errorMessage } from "../lib/api";
 import { useAuth } from "../lib/auth";
@@ -242,10 +243,26 @@ function RolesPanel({ member, lookup, onChanged }: { member: MemberRow; lookup: 
 
   const place = (r: LeaderRole) =>
     r.level === "national" ? "All of MSAK" : r.level === "regional" ? lookup.association(r.association_id)?.code : lookup.institution(r.institution_id)?.name;
+  const [earlierFor, setEarlierFor] = useState<LeaderRole | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const nextTerm = (r: LeaderRole) => Math.max((r.term_year ?? currentTermYear(r.level)) + 1, currentTermYear(r.level));
+  const canExtend = (r: LeaderRole) => r.status === "approved" && nextTerm(r) <= currentTermYear(r.level) + 1;
+  async function extend(r: LeaderRole) {
+    if (!confirm(`Extend ${r.position} into ${termLabel(nextTerm(r))}? This adds ${termLabel(nextTerm(r))} to the years served.`)) return;
+    setError(null);
+    try {
+      const y = await api.adminExtendRole(r.id);
+      setNote(`Extended to ${termLabel(y)}.`);
+      done();
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  }
 
   return (
     <div className="flex flex-col gap-3">
       {error && <Alert tone="error">{error}</Alert>}
+      {note && <Alert tone="success">{note}</Alert>}
       {roles?.length === 0 && editing !== "new" && <p className="text-sm text-muted">No leader roles.</p>}
       {roles?.map((r) =>
         editing !== "new" && editing?.id === r.id ? (
@@ -258,11 +275,31 @@ function RolesPanel({ member, lookup, onChanged }: { member: MemberRow; lookup: 
               </span>
               <span className="block text-[13px] text-muted">
                 {place(r)}
-                {r.term_ends_on ? ` · term ends ${formatDay(r.term_ends_on)}` : ""}
+                {r.term_year != null ? ` · term ${termLabel(r.term_year)}` : ""}
+                {r.term_ends_on ? ` (ends ${formatDay(r.term_ends_on)})` : ""}
+                {(r.served_years?.length ?? 0) > 1 ? ` · served ${[...(r.served_years ?? [])].sort().map(termLabel).join(", ")}` : ""}
               </span>
             </span>
-            <span className="flex items-center gap-1">
+            <span className="flex flex-wrap items-center gap-1">
               <StatusBadge status={roleState(r)} />
+              {canExtend(r) && (
+                <button type="button" className="btn btn-outline btn-sm" onClick={() => void extend(r)}>
+                  Extend to {termLabel(nextTerm(r))}
+                </button>
+              )}
+              {r.status === "approved" && (
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  onClick={() => {
+                    setEarlierFor(r);
+                    setNote(null);
+                  }}
+                >
+                  <Plus className="size-4" aria-hidden="true" />
+                  Earlier term
+                </button>
+              )}
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(r)} aria-label={`Edit ${r.position}`}>
                 <Pencil className="size-4" aria-hidden="true" />
               </button>
@@ -272,6 +309,26 @@ function RolesPanel({ member, lookup, onChanged }: { member: MemberRow; lookup: 
             </span>
           </div>
         ),
+      )}
+      {earlierFor && (
+        <EarlierTermForm
+          role={earlierFor}
+          onCancel={() => setEarlierFor(null)}
+          onSave={async (position, year, show) => {
+            await api.adminAddPastRole(member.id, {
+              level: earlierFor.level,
+              association_id: earlierFor.association_id,
+              institution_id: earlierFor.institution_id,
+              position,
+              from_year: year,
+              to_year: year,
+              show_publicly: show,
+            });
+            setEarlierFor(null);
+            setNote(`${position} (${termLabel(year)}) added under Past leadership.`);
+            done();
+          }}
+        />
       )}
       {editing === "new" ? (
         <RoleForm lookup={lookup} onCancel={() => setEditing(null)} onSave={(input) => api.adminAssignRole(member.id, input).then(done)} />
@@ -285,13 +342,24 @@ function RolesPanel({ member, lookup, onChanged }: { member: MemberRow; lookup: 
   );
 }
 
-function RoleForm({ lookup, initial, onCancel, onSave }: { lookup: Lookup; initial?: LeaderRole; onCancel: () => void; onSave: (r: AdminRoleInput) => Promise<void> }) {
-  const [level, setLevel] = useState<LeaderLevel>(initial?.level ?? "institutional");
-  const [assoc, setAssoc] = useState<number | null>(initial?.association_id ?? null);
-  const [inst, setInst] = useState<number | null>(initial?.institution_id ?? null);
-  const [position, setPosition] = useState(initial?.position ?? "");
-  const [status, setStatus] = useState<LeaderRole["status"]>(initial?.status ?? "approved");
-  const [term, setTerm] = useState(initial?.term_ends_on ?? "");
+/** Record an earlier term for this role's level and place: same position by default, or change it. */
+function EarlierTermForm({
+  role,
+  onCancel,
+  onSave,
+}: {
+  role: LeaderRole;
+  onCancel: () => void;
+  onSave: (position: string, year: number, show: boolean) => Promise<void>;
+}) {
+  const latest = currentTermYear(role.level);
+  const [position, setPosition] = useState(role.position);
+  const taken = new Set(role.served_years ?? []);
+  const options = pastTermYears(latest).filter((y) => !taken.has(y));
+  const wanted = Math.min((role.term_year ?? latest) - 1, latest);
+  // default: the term just before this one, or the latest still free
+  const [year, setYear] = useState<number>(options.includes(wanted) ? wanted : (options[options.length - 1] ?? wanted));
+  const [show, setShow] = useState(role.show_publicly !== false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   async function submit(e: FormEvent) {
@@ -299,7 +367,62 @@ function RoleForm({ lookup, initial, onCancel, onSave }: { lookup: Lookup; initi
     setBusy(true);
     setError(null);
     try {
-      await onSave({ level, position, association_id: level === "national" ? null : assoc, institution_id: level === "institutional" ? inst : null, status, term_ends_on: term || null });
+      await onSave(position.trim(), year, show);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <form onSubmit={submit} className="grid gap-3 rounded-md border border-gold-500/50 bg-gold-50 p-3 sm:grid-cols-2">
+      <p className="text-sm font-semibold text-navy-900 sm:col-span-2">
+        Earlier term — {levelLabel[role.level]} · same place as {role.position}
+      </p>
+      <TextInput label="Position held then" value={position} onChange={(e) => setPosition(e.target.value)} hint="Change it if they held another post, e.g. Vice Chairperson." />
+      <SelectInput label="Term" value={year} onChange={(e) => setYear(Number(e.target.value))}>
+        {options.map((y) => (
+          <option key={y} value={y}>
+            {termLabel(y)} · {termRange(role.level, y)}
+          </option>
+        ))}
+      </SelectInput>
+      <label className="flex items-start gap-2 text-sm text-body sm:col-span-2">
+        <input type="checkbox" className="mt-0.5 size-4 accent-[#0B1F4D]" checked={show} onChange={(e) => setShow(e.target.checked)} />
+        <span>Show on the public Past leaders page</span>
+      </label>
+      {error && (
+        <div className="sm:col-span-2">
+          <Alert tone="error">{error}</Alert>
+        </div>
+      )}
+      <div className="flex justify-end gap-2 sm:col-span-2">
+        <button type="button" className="btn btn-ghost btn-sm" onClick={onCancel} disabled={busy}>
+          Cancel
+        </button>
+        <button type="submit" className="btn btn-primary btn-sm" disabled={busy || position.trim().length < 2}>
+          {busy ? "Saving…" : "Add earlier term"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function RoleForm({ lookup, initial, onCancel, onSave }: { lookup: Lookup; initial?: LeaderRole; onCancel: () => void; onSave: (r: AdminRoleInput) => Promise<void> }) {
+  const [level, setLevel] = useState<LeaderLevel>(initial?.level ?? "institutional");
+  const [assoc, setAssoc] = useState<number | null>(initial?.association_id ?? null);
+  const [inst, setInst] = useState<number | null>(initial?.institution_id ?? null);
+  const [position, setPosition] = useState(initial?.position ?? "");
+  const [status, setStatus] = useState<LeaderRole["status"]>(initial?.status ?? "approved");
+  const [termYear, setTermYear] = useState<number>(initial?.term_year ?? currentTermYear(initial?.level ?? "institutional"));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await onSave({ level, position, association_id: level === "national" ? null : assoc, institution_id: level === "institutional" ? inst : null, status, term_ends_on: termEnd(level, termYear) });
     } catch (err) {
       setError(errorMessage(err));
       setBusy(false);
@@ -317,7 +440,17 @@ function RoleForm({ lookup, initial, onCancel, onSave }: { lookup: Lookup; initi
           <option value="revoked">Revoked (ended)</option>
         </SelectInput>
       )}
-      <TextInput label="Term ends on" type="date" value={term} onChange={(e) => setTerm(e.target.value)} hint="Leave empty for the next 31 August." />
+      <SelectInput
+        label="Term"
+        value={termYear}
+        onChange={(e) => setTermYear(Number(e.target.value))}
+      >
+        {pastTermYears(currentTermYear(level) + 1, initial?.term_year).map((y) => (
+          <option key={y} value={y}>
+            {termLabel(y)} · {termRange(level, y)}
+          </option>
+        ))}
+      </SelectInput>
       {error && (
         <div className="sm:col-span-2">
           <Alert tone="error">{error}</Alert>
@@ -398,8 +531,7 @@ export function PastForm({ lookup, initial, onCancel, onSaved }: { lookup: Looku
   const [assoc, setAssoc] = useState<number | null>(initial.association_id);
   const [inst, setInst] = useState<number | null>(initial.institution_id);
   const [position, setPosition] = useState(initial.position);
-  const [from, setFrom] = useState(String(initial.from_year));
-  const [to, setTo] = useState(String(initial.to_year));
+  const [term, setTerm] = useState(String(initial.from_year));
   const [status, setStatus] = useState(initial.status);
   const [show, setShow] = useState(initial.show_publicly);
   const [busy, setBusy] = useState(false);
@@ -414,8 +546,8 @@ export function PastForm({ lookup, initial, onCancel, onSaved }: { lookup: Looku
         association_id: level === "national" ? null : assoc,
         institution_id: level === "institutional" ? inst : null,
         position,
-        from_year: Number(from),
-        to_year: Number(to),
+        from_year: Number(term),
+        to_year: Number(term),
         show_publicly: show,
         status,
       });
@@ -429,10 +561,13 @@ export function PastForm({ lookup, initial, onCancel, onSaved }: { lookup: Looku
     <form onSubmit={submit} className="grid gap-3 rounded-md border border-line bg-paper p-3 sm:grid-cols-2">
       <ScopeFields lookup={lookup} level={level} assoc={assoc} inst={inst} onLevel={setLevel} onAssoc={setAssoc} onInst={setInst} />
       <TextInput label="Position" value={position} onChange={(e) => setPosition(e.target.value)} />
-      <div className="grid grid-cols-2 gap-3">
-        <TextInput label="From" type="number" value={from} onChange={(e) => setFrom(e.target.value)} />
-        <TextInput label="To" type="number" value={to} onChange={(e) => setTo(e.target.value)} />
-      </div>
+      <SelectInput label="Term" value={term} onChange={(e) => setTerm(e.target.value)}>
+        {pastTermYears(undefined, initial.from_year).map((y) => (
+          <option key={y} value={y}>
+            {termLabel(y)}
+          </option>
+        ))}
+      </SelectInput>
       <SelectInput label="Status" value={status} onChange={(e) => setStatus(e.target.value as PastRole["status"])}>
         <option value="confirmed">Confirmed</option>
         <option value="pending">Waiting for confirmation</option>

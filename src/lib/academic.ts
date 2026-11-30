@@ -1,9 +1,10 @@
 import type { LeaderRole, Profile } from "./types";
 
 /**
- * The academic year ends on 31 August (Kenya time).
- * - Leader roles expire then and must be renewed (and re-approved).
- * - Members become alumni after 31 August of their expected completion year.
+ * Two calendars:
+ * - Studies: members become alumni after 31 August of their expected completion year.
+ * - Leadership terms (see ./terms.ts): national 1 March → end of February,
+ *   regional and campus 1 December → 30 November. Roles expire at the end of their term.
  */
 
 /** Today's date in Kenya as "YYYY-MM-DD". */
@@ -42,11 +43,17 @@ export function roleState(r: LeaderRole): RoleState {
   return isRoleActive(r) ? "active" : "expired";
 }
 
-/** Renewal opens from 1 July, and stays open after a role expires. */
+/**
+ * Renewal opens on the 1st of the month before the term ends (1 October for regional/campus,
+ * 1 January for national), and stays open after a role expires.
+ */
 export function canRenew(r: LeaderRole): boolean {
   if (r.status !== "approved" || r.renewal_requested_at) return false;
   if (!isRoleActive(r)) return true;
-  return !!r.term_ends_on && kenyaToday() >= addDays(r.term_ends_on, -61);
+  if (!r.term_ends_on) return false;
+  const [y, m] = r.term_ends_on.split("-").map(Number);
+  const opens = m === 1 ? `${y - 1}-12-01` : `${y}-${String(m - 1).padStart(2, "0")}-01`;
+  return kenyaToday() >= opens;
 }
 
 export function formatDay(day: string | null): string {

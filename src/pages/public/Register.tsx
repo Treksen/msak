@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { requestableTerms, termLabel } from "../../lib/terms";
 import { Link, useNavigate } from "react-router";
-import { Check} from "lucide-react";
+import { Check, MailCheck } from "lucide-react";
 import { api, errorMessage } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { makeLookup } from "../../lib/directory";
@@ -30,6 +31,7 @@ type Form = {
   expected_completion_year: string;
   leader_level: LeaderLevel | "";
   leader_position: string;
+  leader_term_year: number | "";
   accept: boolean;
 };
 
@@ -54,6 +56,7 @@ const blank: Form = {
   expected_completion_year: String(thisYear + 4),
   leader_level: "",
   leader_position: "",
+  leader_term_year: "",
   accept: false,
 };
 
@@ -138,9 +141,12 @@ export function RegisterPage() {
       if (!f.completed && !(yos >= 1 && yos <= 10)) e.year_of_study = "Between 1 and 10.";
       if (!(done >= adm && done <= adm + 12)) e.expected_completion_year = "Must be after your admission year.";
       else if (f.completed && done > thisYear) e.expected_completion_year = `If you've completed your studies, this is ${thisYear} or earlier.`;
-      else if (!f.completed && done < thisYear) e.expected_completion_year = "That's in the past — choose “Alumni” above if you've graduated.";
+      else if (!f.completed && done < thisYear) e.expected_completion_year = "That's in the past — choose “I've completed my studies” above if you've graduated.";
     }
     if (i === 2 && f.leader_level && f.leader_position.trim().length < 2) e.leader_position = "Enter your position, e.g. Chairperson.";
+    if (i === 2 && f.leader_level && !requestableTerms(f.leader_level).some((t) => t.year === f.leader_term_year)) {
+      e.leader_term_year = "Choose the term you're serving.";
+    }
     if (i === 3 && !f.accept) e.accept = "Please accept the terms to continue.";
     setErrors(e);
     return Object.keys(e).length === 0;
@@ -182,6 +188,7 @@ export function RegisterPage() {
         expected_completion_year: Number(f.expected_completion_year),
         leader_level: (!f.completed && f.leader_level) || null,
         leader_position: !f.completed && f.leader_level ? f.leader_position.trim() : null,
+        leader_term_year: !f.completed && f.leader_level && f.leader_term_year !== "" ? f.leader_term_year : null,
       });
       if (res.needsConfirmation) setSentTo(f.email.trim());
       else navigate("/app", { replace: true });
@@ -195,11 +202,11 @@ export function RegisterPage() {
   if (sentTo) {
     return (
       <div className="container-page flex max-w-xl flex-col items-start gap-4 py-20">
-        {/* <MailCheck className="size-12 text-gold-700" aria-hidden="true" /> */}
-        {/* <h1 className="font-serif text-4xl font-semibold text-navy-900">Check your email</h1>
+        <MailCheck className="size-12 text-gold-700" aria-hidden="true" />
+        <h1 className="font-serif text-4xl font-semibold text-navy-900">Check your email</h1>
         <p className="text-[17px] leading-relaxed text-body">
           We sent a confirmation link to <strong>{sentTo}</strong>. Open it on this device to activate your account, then log in.
-        </p> */}
+        </p>
         <Link to="/login" className="btn btn-primary">
           Go to login
         </Link>
@@ -253,7 +260,7 @@ export function RegisterPage() {
                 autoComplete="email"
                 autoCapitalize="none"
                 spellCheck={false}
-                hint="Use a valid email address."
+                hint="Use an address you check — it's how you reset your password."
               />
               {(() => {
                 const mail = checkEmail(f.email);
@@ -304,7 +311,7 @@ export function RegisterPage() {
                 autoComplete="off"
                 autoCapitalize="none"
                 spellCheck={false}
-                hint="Type it again."
+                hint="Type it again (not pasted) to catch mistakes."
               />
             </div>
             <TextInput label="Password" type="password" value={f.password} onChange={(e) => set("password", e.target.value)} error={errors.password} autoComplete="new-password" hint="At least 8 characters." />
@@ -369,7 +376,7 @@ export function RegisterPage() {
               error={errors.institution_id}
               disabled={!f.county_id}
               onChange={(e) => set("institution_id", e.target.value)}
-              hint="Not listed? Choose the closest and inform us."
+              hint="Not listed? Choose the closest and tell us in Help & feedback after you join."
             >
               <option value="">Choose institution</option>
               {institutions.map((i) => (
@@ -379,12 +386,12 @@ export function RegisterPage() {
               ))}
             </SelectInput>
             <fieldset className="sm:col-span-2">
-              <legend className="field-label">Status</legend>
+              <legend className="field-label">Are you still studying?</legend>
               <div className="mt-1 grid gap-2 sm:grid-cols-2">
                 {(
                   [
-                    [false, "Current Student"],
-                    [true, "Alumni"],
+                    [false, "I'm still studying"],
+                    [true, "I've completed my studies (alumni)"],
                   ] as const
                 ).map(([value, label]) => (
                   <label
@@ -442,7 +449,7 @@ export function RegisterPage() {
               error={errors.expected_completion_year}
               hint={
                 f.completed
-                  ? "You'll join as alumni."
+                  ? "You'll join as alumni. After signing up you can add any leadership positions you held."
                   : "Used to welcome you into the alumni community later."
               }
             />
@@ -452,12 +459,13 @@ export function RegisterPage() {
         {step === 2 && (
           <div className="flex flex-col gap-4">
             <p className="text-[15px] leading-relaxed text-body">
-              Do you hold a leadership position?.
+              Do you hold a leadership position? Your request is checked before you can post: campus leaders are verified by your regional
+              leaders; regional and national leaders by an MSAK administrator.
             </p>
             <div className="grid gap-2" role="radiogroup" aria-label="Leadership">
               {(
                 [
-                  ["", "No, I'm a member"],
+                  ["", "No, I'm a member", "Most people choose this."],
                   ["institutional", "Institutional leader", `Post to members at ${inst?.name ?? "your institution"}.`],
                   ["regional", "Regional leader", `Post to all of ${assoc?.code ?? "your association"}; verify campus leaders.`],
                   ["national", "National leader", "Post to all MSAK members."],
@@ -485,6 +493,26 @@ export function RegisterPage() {
                 maxLength={100}
               />
             )}
+            {f.leader_level && (
+              <SelectInput
+                label="Term"
+                value={f.leader_term_year}
+                onChange={(e) => set("leader_term_year", e.target.value === "" ? "" : Number(e.target.value))}
+                error={errors.leader_term_year}
+                hint={
+                  f.leader_level === "national"
+                    ? "National terms run 1 March to the end of February."
+                    : "Regional and campus terms run 1 December to 30 November."
+                }
+              >
+                <option value="">Choose the term</option>
+                {requestableTerms(f.leader_level).map((t) => (
+                  <option key={t.year} value={t.year}>
+                    {t.label} · {t.range} ({t.note})
+                  </option>
+                ))}
+              </SelectInput>
+            )}
           </div>
         )}
 
@@ -505,7 +533,11 @@ export function RegisterPage() {
               </dd>
               <dt className="text-muted">Leadership</dt>
               <dd className="font-semibold">
-                {f.completed ? "Alumni member" : f.leader_level ? `${f.leader_position} (${f.leader_level}) — to be verified` : "Member"}
+                {f.completed
+                  ? "Alumni member"
+                  : f.leader_level
+                    ? `${f.leader_position} (${f.leader_level}${f.leader_term_year !== "" ? `, ${termLabel(f.leader_term_year)}` : ""}) — to be verified`
+                    : "Member"}
               </dd>
             </dl>
             <label className="flex items-start gap-3 text-sm leading-relaxed">

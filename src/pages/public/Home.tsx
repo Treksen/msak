@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { WhatsAppButtons } from "../../components/WhatsAppGroups";
 import { Link } from "react-router";
 import { MapPin } from "lucide-react";
 import { api } from "../../lib/api";
@@ -205,6 +206,7 @@ export function HomePage() {
             <Link to="/register" className="btn btn-gold rounded-full py-3.5">
               Become a member
             </Link>
+            <WhatsAppButtons />
             <InstallPrompt />
           </div>
         </div>

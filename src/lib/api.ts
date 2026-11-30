@@ -17,6 +17,7 @@ import type {
   DocumentItem,
   CampusMember,
   DeviceRow,
+  YearLeader,
   FeedbackItem,
   HomeBanner,
   HomeBannerInput,
@@ -62,10 +63,11 @@ export interface Api {
   removeProfilePhoto(): Promise<void>;
   /** Link to show a stored profile photo, or null when there is none. */
   profilePhotoUrl(path: string | null | undefined): string | null;
-  requestLeaderRole(level: LeaderLevel, position: string): Promise<void>;
+  requestLeaderRole(level: LeaderLevel, position: string, termYear?: number): Promise<void>;
 
   listLeaderRoles(): Promise<LeaderRoleWithPerson[]>;
-  reviewLeaderRole(id: string, approve: boolean, note?: string): Promise<void>;
+  /** termYear: approve for this term (defaults to the term asked for). */
+  reviewLeaderRole(id: string, approve: boolean, note?: string, termYear?: number): Promise<void>;
   revokeLeaderRole(id: string, note?: string): Promise<void>;
   /** Ask to renew one of your roles for the next academic year (needs approval again). */
   renewLeaderRole(id: string): Promise<void>;
@@ -107,7 +109,15 @@ export interface Api {
   /** Edit your own entry; it goes back for confirmation. */
   updatePastRole(id: string, input: PastRoleInput): Promise<void>;
   /** Change the position title of your own leader request while it's waiting. */
-  updateLeaderRequest(id: string, position: string): Promise<void>;
+  updateLeaderRequest(id: string, position: string, termYear?: number): Promise<void>;
+  /** Pick the term for a role that existed before terms (once). */
+  setMyRoleTerm(id: string, termYear: number): Promise<void>;
+  /** Show or hide your own role on the public Past leaders page. */
+  setRolePublic(id: string, show: boolean): Promise<void>;
+  /** Admin: hide or show any role on the public Past leaders page. */
+  adminHideLeaderRole(id: string, hidden: boolean): Promise<void>;
+  /** Everyone who led, by term year (current leaders included). Admins also get hidden entries, marked. */
+  leadersByYear(): Promise<YearLeader[]>;
   /** Withdraw your own leader request while it's waiting. */
   withdrawLeaderRequest(id: string): Promise<void>;
   removePastRole(id: string): Promise<void>;
@@ -130,6 +140,10 @@ export interface Api {
   adminUpdateRole(roleId: string, input: AdminRoleInput): Promise<void>;
   adminDeleteRole(roleId: string): Promise<void>;
   adminUpdatePastRole(id: string, input: PastRoleInput & { status: PastRole["status"] }): Promise<void>;
+  /** Admin: record an earlier term for a member (confirmed straight away). Uses from_year as the term. */
+  adminAddPastRole(memberId: string, input: PastRoleInput): Promise<void>;
+  /** Admin: continue an approved role into the next term. Returns the new term year. */
+  adminExtendRole(id: string): Promise<number>;
   updateAnnouncement(id: string, title: string, body: string): Promise<void>;
   updateDocument(id: string, title: string, description: string): Promise<void>;
   deleteFeedback(id: string): Promise<void>;

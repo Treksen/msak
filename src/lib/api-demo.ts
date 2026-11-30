@@ -1,6 +1,7 @@
 import type { Api } from "./api";
 import { isBannerLive } from "./banners";
-import { academicYearEnd, addDays, isAlumni, isRoleActive, kenyaToday, roleState } from "./academic";
+import { isAlumni, isRoleActive, kenyaToday, roleState } from "./academic";
+import { currentTermYear, termEnd } from "./terms";
 import type {
   Announcement,
   Church,
@@ -17,6 +18,7 @@ import type {
   HomeBanner,
   LeaderLevel,
   LeaderRole,
+  YearLeader,
   Profile,
 } from "./types";
 import directoryJson from "../data/directory.json";
@@ -28,7 +30,7 @@ import churchSeed from "../data/churches.seed.json";
  * so you can preview every role before connecting Supabase.
  */
 
-const KEY = "msak-demo-v9";
+const KEY = "msak-demo-v10";
 const directory = directoryJson as Directory;
 
 type DemoUser = { id: string; email: string; password: string };
@@ -111,8 +113,13 @@ function seed(): State {
     requested_at: ago(48),
     reviewed_at: status === "pending" ? null : ago(24),
     review_note: null,
-    term_ends_on: status === "approved" ? academicYearEnd() : null,
+    term_ends_on: status === "approved" ? termEnd(level, currentTermYear(level)) : null,
     renewal_requested_at: null,
+    term_year: status === "approved" ? currentTermYear(level) : null,
+    served_years: status === "approved" ? [currentTermYear(level)] : [],
+    term_chosen: true,
+    show_publicly: true,
+    hidden_by_admin: false,
   });
 
   const users: DemoUser[] = [
@@ -208,8 +215,8 @@ function seed(): State {
     documents: [],
     feedback: [],
     pastRoles: [
-      { id: "past-1", user_id: "demo-alumnus", level: "regional", association_id: directory.associations.find((x) => x.code === "MKEMSA")?.id ?? 1, institution_id: null, position: "Chairperson", from_year: 2020, to_year: 2021, status: "confirmed", show_publicly: true, hidden_by_admin: false, review_note: null, reviewed_at: ago(900), created_at: ago(1000) },
-      { id: "past-2", user_id: "demo-alumnus", level: "national", association_id: null, institution_id: null, position: "Treasurer", from_year: 2021, to_year: 2022, status: "pending", show_publicly: true, hidden_by_admin: false, review_note: null, reviewed_at: null, created_at: ago(20) },
+      { id: "past-1", user_id: "demo-alumnus", level: "regional", association_id: directory.associations.find((x) => x.code === "MKEMSA")?.id ?? 1, institution_id: null, position: "Chairperson", from_year: 2020, to_year: 2020, status: "confirmed", show_publicly: true, hidden_by_admin: false, review_note: null, reviewed_at: ago(900), created_at: ago(1000) },
+      { id: "past-2", user_id: "demo-alumnus", level: "national", association_id: null, institution_id: null, position: "Treasurer", from_year: 2021, to_year: 2021, status: "pending", show_publicly: true, hidden_by_admin: false, review_note: null, reviewed_at: null, created_at: ago(20) },
     ],
     banners: [
       {
@@ -242,6 +249,15 @@ type DemoDevice = {
   id: number; user_id: string; device_id: string; user_agent: string | null; ip: string | null;
   city: string | null; country: string | null; first_seen: string; last_seen: string; signed_out_at: string | null;
 };
+
+/** Same rules as the database trigger: an approved role's end date and served years follow its term. */
+function normalizeTerm(r: LeaderRole) {
+  if (r.status !== "approved") return;
+  if (r.term_year == null) r.term_year = currentTermYear(r.level, r.term_ends_on ?? undefined);
+  r.term_ends_on = termEnd(r.level, r.term_year);
+  const years = r.served_years ?? [];
+  if (!years.includes(r.term_year)) r.served_years = [...years, r.term_year];
+}
 
 export function createDemoApi(): Api {
   let s = load();
@@ -370,6 +386,11 @@ export function createDemoApi(): Api {
           review_note: null,
           term_ends_on: null,
           renewal_requested_at: null,
+          term_year: input.leader_term_year ?? null,
+          served_years: [],
+          term_chosen: input.leader_term_year != null,
+          show_publicly: true,
+          hidden_by_admin: false,
         });
       }
       s.session = id;
@@ -431,13 +452,17 @@ export function createDemoApi(): Api {
       save();
     },
 
-    async requestLeaderRole(level, position) {
+    async requestLeaderRole(level, position, termYear) {
       const u = me();
       const p = profileOf(u);
       if (!p) throw new Error("Complete your profile first.");
       if (p.verification === "declined") throw new Error("A leader could not confirm your membership, so you can't do this. Contact MSAK through Help & feedback.");
       const held = s.roles.find((r) => r.user_id === u && r.level === level && ["pending", "approved"].includes(r.status));
       if (held?.status === "pending") throw new Error(`You already have a ${level} request waiting for approval.`);
+      const nowTerm = currentTermYear(level);
+      if (termYear != null && (termYear < nowTerm - 1 || termYear > nowTerm + 1)) {
+        throw new Error("Choose the current or next term. Earlier positions go under Past leadership.");
+      }
       if (held) {
         held.renewal_requested_at = now();
         held.position = position.trim();
@@ -458,6 +483,11 @@ export function createDemoApi(): Api {
         review_note: null,
         term_ends_on: null,
         renewal_requested_at: null,
+        term_year: termYear ?? null,
+        served_years: [],
+        term_chosen: termYear != null,
+        show_publicly: true,
+        hidden_by_admin: false,
       });
       save();
     },
@@ -482,7 +512,7 @@ export function createDemoApi(): Api {
         .sort((a, b) => b.requested_at.localeCompare(a.requested_at));
     },
 
-    async reviewLeaderRole(id, approve, note) {
+    async reviewLeaderRole(id, approve, note, termYear) {
       const u = me();
       const r = s.roles.find((x) => x.id === id);
       if (!r || !(r.status === "pending" || (r.status === "approved" && r.renewal_requested_at))) {
@@ -492,10 +522,13 @@ export function createDemoApi(): Api {
       if (!(isAdmin(u) || hasRole(u, "national") || (r.level === "institutional" && hasRole(u, "regional", r.association_id)))) {
         throw new Error("You are not allowed to review this request.");
       }
-      const today = kenyaToday();
       if (r.status === "pending") {
         r.status = approve ? "approved" : "rejected";
-        r.term_ends_on = approve ? academicYearEnd(addDays(today, 30)) : null;
+        if (approve) {
+          const y = termYear ?? r.term_year ?? currentTermYear(r.level);
+          Object.assign(r, { term_year: y, served_years: [y], term_chosen: true, term_ends_on: null });
+          normalizeTerm(r);
+        }
         // approving a leader also confirms them as a member
         const person = profileOf(r.user_id);
         if (approve && person && person.verification !== "verified") {
@@ -504,10 +537,12 @@ export function createDemoApi(): Api {
           person.verification_note = null;
         }
       } else {
-        // renewal: approving extends to the next 31 August; declining lets the term run out
+        // renewal: approving continues into the next term; declining lets the term run out
         if (approve) {
-          const from = r.term_ends_on && addDays(r.term_ends_on, 1) > today ? addDays(r.term_ends_on, 1) : today;
-          r.term_ends_on = academicYearEnd(from);
+          const y = termYear ?? Math.max((r.term_year ?? currentTermYear(r.level)) + 1, currentTermYear(r.level));
+          if (r.term_year != null && y <= r.term_year) throw new Error("A renewal must be for a later term.");
+          r.term_year = y;
+          normalizeTerm(r);
         }
         r.renewal_requested_at = null;
       }
@@ -978,14 +1013,119 @@ export function createDemoApi(): Api {
       save();
     },
 
-    async updateLeaderRequest(id, position) {
+    async updateLeaderRequest(id, position, termYear) {
       const u = me();
       const r = s.roles.find((x) => x.id === id && x.user_id === u && x.status === "pending");
       if (!r) throw new Error("Only your own requests that are still waiting can be changed.");
       if (position.trim().length < 2 || position.trim().length > 100) throw new Error("Enter your position (2–100 characters).");
       r.position = position.trim();
       r.requested_at = now();
+      if (termYear != null) Object.assign(r, { term_year: termYear, term_chosen: true });
       save();
+    },
+
+    async setMyRoleTerm(id, termYear) {
+      const u = me();
+      const r = s.roles.find((x) => x.id === id && x.user_id === u && ["pending", "approved"].includes(x.status));
+      if (!r) throw new Error("That role was not found.");
+      if (r.term_chosen && r.status === "approved") throw new Error("The term for this role is already set. Ask a leader who approves your level to change it.");
+      const n = currentTermYear(r.level);
+      if (termYear < n || termYear > n + 1) throw new Error("Choose the current or next term.");
+      Object.assign(r, { term_year: termYear, term_chosen: true, term_ends_on: null });
+      if (r.status === "approved") r.served_years = [termYear];
+      normalizeTerm(r);
+      save();
+      emit();
+    },
+
+    async setRolePublic(id, show) {
+      const r = s.roles.find((x) => x.id === id && x.user_id === me());
+      if (!r) throw new Error("That role was not found.");
+      r.show_publicly = show;
+      save();
+    },
+
+    async adminAddPastRole(memberId, input) {
+      requireAdmin();
+      if (!profileOf(memberId)) throw new Error("Member not found.");
+      if (input.position.trim().length < 2) throw new Error("Enter the position (2–100 characters).");
+      if (input.from_year > currentTermYear(input.level)) throw new Error("Choose an earlier or the current term.");
+      (s.pastRoles ??= []).push({
+        id: crypto.randomUUID(), user_id: memberId, level: input.level,
+        association_id: input.level === "national" ? null : input.level === "institutional" ? assocOf(input.institution_id!) : input.association_id,
+        institution_id: input.level === "institutional" ? input.institution_id : null,
+        position: input.position.trim(), from_year: input.from_year, to_year: input.from_year,
+        status: "confirmed", show_publicly: input.show_publicly, hidden_by_admin: false,
+        review_note: "Added by an administrator", reviewed_at: now(), created_at: now(),
+      });
+      save();
+    },
+
+    async adminExtendRole(id) {
+      requireAdmin();
+      const r = s.roles.find((x) => x.id === id);
+      if (!r || r.status !== "approved") throw new Error("Only approved roles can be extended.");
+      const cur = currentTermYear(r.level);
+      const y = Math.max((r.term_year ?? cur) + 1, cur);
+      if (y > cur + 1) throw new Error("This role already runs to the next term.");
+      r.term_year = y;
+      r.served_years = [...(r.served_years ?? []), y];
+      r.renewal_requested_at = null;
+      normalizeTerm(r);
+      save();
+      return y;
+    },
+
+    async adminHideLeaderRole(id, hidden) {
+      requireAdmin();
+      const r = s.roles.find((x) => x.id === id);
+      if (!r) throw new Error("That role was not found.");
+      r.hidden_by_admin = hidden;
+      save();
+    },
+
+    async leadersByYear() {
+      const admin = !!s.session && isAdmin(s.session);
+      const today = kenyaToday();
+      const assocCode = (id: number | null) => (id == null ? null : (directory.associations.find((a) => a.id === id) ?? null));
+      const instName = (id: number | null) => (id == null ? null : (directory.institutions.find((i) => i.id === id)?.name ?? null));
+      const rows: YearLeader[] = [];
+      for (const r of s.roles) {
+        const p = profileOf(r.user_id);
+        if (!p || p.verification === "declined" || !["approved", "revoked"].includes(r.status)) continue;
+        const hidden = r.show_publicly === false || !!r.hidden_by_admin;
+        for (const y of r.served_years ?? []) {
+          const a = assocCode(r.association_id);
+          rows.push({
+            term_year: y, level: r.level, association_code: a?.code ?? null, association_name: a?.name ?? null,
+            institution_name: instName(r.institution_id), full_name: p.full_name, title: r.position,
+            serving: r.status === "approved" && y === r.term_year && !!r.term_ends_on && r.term_ends_on >= today,
+            source: "role", id: r.id, hidden,
+          });
+        }
+      }
+      for (const r of s.pastRoles ?? []) {
+        const p = profileOf(r.user_id);
+        if (!p || p.verification === "declined" || r.status !== "confirmed") continue;
+        const hidden = !r.show_publicly || !!r.hidden_by_admin;
+        const a = assocCode(r.association_id);
+        for (let y = r.from_year; y <= r.to_year; y++) {
+          rows.push({
+            term_year: y, level: r.level, association_code: a?.code ?? null, association_name: a?.name ?? null,
+            institution_name: instName(r.institution_id), full_name: p.full_name, title: r.position,
+            serving: false, source: "past", id: r.id, hidden,
+          });
+        }
+      }
+      const rank = { national: 1, regional: 2, institutional: 3 } as const;
+      return rows
+        .filter((x) => admin || (!x.hidden && s.settings?.past_leaders_public !== false))
+        .map((x) => (admin ? x : { ...x, hidden: false }))
+        .sort(
+          (a, b) =>
+            a.term_year - b.term_year || rank[a.level] - rank[b.level] || (a.association_code ?? "").localeCompare(b.association_code ?? "") ||
+            (a.institution_name ?? "").localeCompare(b.institution_name ?? "") || a.full_name.localeCompare(b.full_name),
+        );
     },
 
     async withdrawLeaderRequest(id) {
@@ -1097,8 +1237,11 @@ export function createDemoApi(): Api {
         id: newId(), user_id: memberId, level: r.level, position: r.position.trim(),
         association_id: r.level === "national" ? null : assoc, institution_id: r.level === "institutional" ? r.institution_id : null,
         status: "approved", requested_at: now(), reviewed_at: now(), review_note: "Assigned by an administrator",
-        term_ends_on: r.term_ends_on ?? academicYearEnd(addDays(kenyaToday(), 30)), renewal_requested_at: null,
+        term_ends_on: r.term_ends_on ?? null, renewal_requested_at: null,
+        term_year: r.term_ends_on ? currentTermYear(r.level, r.term_ends_on) : currentTermYear(r.level),
+        served_years: [], term_chosen: true, show_publicly: true, hidden_by_admin: false,
       });
+      normalizeTerm(s.roles[s.roles.length - 1]);
       p.verification = "verified";
       save();
       emit();
@@ -1111,12 +1254,20 @@ export function createDemoApi(): Api {
       const assoc = r.level === "institutional" ? (r.institution_id ? assocOf(r.institution_id) : null) : r.level === "regional" ? r.association_id : null;
       if (r.level === "institutional" && !r.institution_id) throw new Error("Choose the institution.");
       if (r.level === "regional" && !assoc) throw new Error("Choose the association.");
+      if (r.status === "approved" && r.term_ends_on && r.term_ends_on !== role.term_ends_on) {
+        // a changed term is a correction: replace the wrong year rather than adding one
+        const before = role.term_year;
+        role.term_year = currentTermYear(r.level, r.term_ends_on);
+        if (before != null) role.served_years = (role.served_years ?? []).map((y) => (y === before ? role.term_year! : y));
+      }
       Object.assign(role, {
         level: r.level, position: r.position.trim(), association_id: r.level === "national" ? null : assoc,
         institution_id: r.level === "institutional" ? r.institution_id : null, status: r.status,
-        term_ends_on: r.status === "approved" ? (r.term_ends_on ?? role.term_ends_on ?? academicYearEnd(addDays(kenyaToday(), 30))) : r.term_ends_on,
+        term_ends_on: r.status === "approved" ? (r.term_ends_on ?? role.term_ends_on) : r.term_ends_on,
         renewal_requested_at: r.status === "approved" ? role.renewal_requested_at : null, reviewed_at: now(),
       });
+      role.term_ends_on = null; // recomputed from the term
+      normalizeTerm(role);
       save();
       emit();
     },

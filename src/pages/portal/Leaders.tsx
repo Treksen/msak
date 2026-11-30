@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
+import { currentTermYear, requestableTerms, termLabel, termRange, termText } from "../../lib/terms";
 import { Navigate, useSearchParams } from "react-router";
-import { Phone } from "lucide-react";
+import { ChevronDown, Phone } from "lucide-react";
 import { api, errorMessage } from "../../lib/api";
 import { usePortal } from "../../lib/portal";
 import { formatDate, levelLabel, timeAgo } from "../../lib/format";
@@ -35,6 +36,11 @@ export function LeadersPage() {
   const [names, setNames] = useState<Map<string, string>>(new Map());
   const [tab, setTab] = useState<Tab>("waiting");
   const [error, setError] = useState<string | null>(null);
+  const [approveTerm, setApproveTerm] = useState<Record<string, number>>({});
+  const nextTerm = (r: LeaderRoleWithPerson) => Math.max((r.term_year ?? currentTermYear(r.level)) + 1, currentTermYear(r.level));
+  /** Terms a reviewer can approve: the one asked for, plus the current and next. */
+  const termOptions = (r: LeaderRoleWithPerson) =>
+    [...new Set([...(r.term_year != null ? [r.term_year] : []), ...requestableTerms(r.level).map((t) => t.year)])].sort();
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const load = useCallback(() => {
@@ -55,6 +61,7 @@ export function LeadersPage() {
     load();
   }, [load]);
 
+  const [openPeople, setOpenPeople] = useState<Set<string>>(new Set());
   if (!perms.canReviewLeaders) return <Navigate to="/app" replace />;
 
   async function act(id: string, fn: () => Promise<void>) {
@@ -72,6 +79,23 @@ export function LeadersPage() {
 
   const inTab = (t: Tab) => (r: LeaderRoleWithPerson) => tabs.find((x) => x.id === t)!.states.includes(roleState(r));
   const shown = (rows ?? []).filter(inTab(tab));
+  // one card per person; their roles listed newest term first
+  const people = (() => {
+    const byPerson = new Map<string, { person: { key: string; name: string; institutionId: number | null; phone: string | null }; roles: LeaderRoleWithPerson[] }>();
+    for (const r of shown) {
+      const key = r.user_id;
+      const g = byPerson.get(key) ?? {
+        person: { key, name: r.person?.full_name ?? "Member", institutionId: r.person?.institution_id ?? null, phone: r.person?.phone ?? null },
+        roles: [],
+      };
+      g.roles.push(r);
+      byPerson.set(key, g);
+    }
+    const rank = { national: 1, regional: 2, institutional: 3 } as const;
+    const latestFirst = (a: LeaderRoleWithPerson, b: LeaderRoleWithPerson) =>
+      (b.term_year ?? 0) - (a.term_year ?? 0) || rank[a.level] - rank[b.level] || b.requested_at.localeCompare(a.requested_at);
+    return [...byPerson.values()].map((g) => ({ ...g, roles: [...g.roles].sort(latestFirst) }));
+  })();
   const count = (t: Tab) => (rows ?? []).filter(inTab(t)).length;
 
   return (
@@ -171,10 +195,12 @@ export function LeadersPage() {
         <EmptyState title={tab === "waiting" ? "No requests waiting" : "Nothing here"} />
       ) : (
         <ul className="card divide-y divide-[#efebe0]">
-          {shown.map((r) => (
-            <li key={r.id} className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="min-w-0">
-                <p className="font-bold text-navy-900">{r.person?.full_name ?? "Member"}</p>
+          {people.map(({ person, roles: list }) => {
+            const [latest, ...older] = list;
+            const isOpen = openPeople.has(person.key);
+            const roleRow = (r: LeaderRoleWithPerson, first: boolean) => (
+              <div key={r.id} className={`flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between ${first ? "" : "border-t border-line pt-3"}`}>
+                <div className="min-w-0">
                 <p className="text-sm text-body">
                   <strong>{levelLabel[r.level]}</strong> · {r.position} ·{" "}
                   {r.level === "institutional"
@@ -183,14 +209,7 @@ export function LeadersPage() {
                       ? lookup.association(r.association_id)?.code
                       : "National"}
                 </p>
-                <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-[13px] text-muted">
-                  <span>Studies at {lookup.placeLabel(r.person?.institution_id)}</span>
-                  {r.person?.phone && (
-                    <a href={`tel:${r.person.phone.replace(/\s/g, "")}`} className="inline-flex items-center gap-1">
-                      <Phone className="size-3.5" aria-hidden="true" />
-                      {r.person.phone}
-                    </a>
-                  )}
+                <p className="mt-0.5 text-[13px] text-muted">
                   <span>
                     {roleState(r) === "pending"
                       ? `requested ${timeAgo(r.requested_at)}`
@@ -201,17 +220,58 @@ export function LeadersPage() {
                           : `${r.status} ${r.reviewed_at ? formatDate(r.reviewed_at) : ""}`}
                   </span>
                 </p>
+                <p className="mt-0.5 text-[13px] text-body">
+                  {roleState(r) === "pending" ? (
+                    r.term_year != null ? (
+                      <>
+                        Term asked for: <strong className="text-navy-900">{termText(r.level, r.term_year)}</strong>
+                      </>
+                    ) : (
+                      <span className="font-semibold text-gold-800">Term not chosen — pick it below before approving.</span>
+                    )
+                  ) : roleState(r) === "renewal" ? (
+                    <>
+                      Renewal for <strong className="text-navy-900">{termText(r.level, nextTerm(r))}</strong>
+                    </>
+                  ) : r.status === "approved" ? (
+                    <>Term: {termText(r.level, r.term_year)}</>
+                  ) : null}
+                </p>
                 {r.review_note && <p className="mt-1 text-[13px] italic text-muted">“{r.review_note}”</p>}
               </div>
-              <div className="flex flex-none flex-wrap gap-2">
+              <div className="flex flex-none flex-wrap items-center gap-2">
                 {roleState(r) === "renewal" && <span className="badge badge-pending self-center">Renewal</span>}
+                {roleState(r) === "pending" && (
+                  <select
+                    className="input h-9 w-auto py-1 text-[13px]"
+                    aria-label={`Term to approve for ${r.person?.full_name ?? "this member"}`}
+                    value={approveTerm[r.id] ?? r.term_year ?? ""}
+                    onChange={(e) => setApproveTerm({ ...approveTerm, [r.id]: Number(e.target.value) })}
+                  >
+                    {r.term_year == null && approveTerm[r.id] == null && <option value="">Choose term…</option>}
+                    {termOptions(r).map((y) => (
+                      <option key={y} value={y}>
+                        {termLabel(y)} · {termRange(r.level, y)}
+                      </option>
+                    ))}
+                  </select>
+                )}
                 {roleState(r) === "pending" || roleState(r) === "renewal" ? (
                   <>
                     <button
                       type="button"
                       className="btn btn-primary btn-sm"
-                      disabled={busyId === r.id}
-                      onClick={() => act(r.id, () => api.reviewLeaderRole(r.id, true, prompt("Optional note (how you verified):") ?? undefined))}
+                      disabled={busyId === r.id || (roleState(r) === "pending" && r.term_year == null && approveTerm[r.id] == null)}
+                      onClick={() =>
+                        act(r.id, () =>
+                          api.reviewLeaderRole(
+                            r.id,
+                            true,
+                            prompt("Optional note (how you verified):") ?? undefined,
+                            roleState(r) === "pending" ? (approveTerm[r.id] ?? r.term_year ?? undefined) : undefined,
+                          ),
+                        )
+                      }
                     >
                       Approve
                     </button>
@@ -245,8 +305,47 @@ export function LeadersPage() {
                   <StatusBadge status={roleState(r)} />
                 )}
               </div>
-            </li>
-          ))}
+              </div>
+            );
+            return (
+              <li key={person.key} className="flex flex-col gap-3 px-5 py-4">
+                <div>
+                  <p className="font-bold text-navy-900">{person.name}</p>
+                  <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-[13px] text-muted">
+                    <span>Studies at {lookup.placeLabel(person.institutionId)}</span>
+                    {person.phone && (
+                      <a href={`tel:${person.phone.replace(/\s/g, "")}`} className="inline-flex items-center gap-1">
+                        <Phone className="size-3.5" aria-hidden="true" />
+                        {person.phone}
+                      </a>
+                    )}
+                  </p>
+                </div>
+                {roleRow(latest, true)}
+                {older.length > 0 && (
+                  <>
+                    <button
+                      type="button"
+                      className="inline-flex items-center gap-1 self-start text-[13px] font-semibold text-gold-800"
+                      aria-expanded={isOpen}
+                      onClick={() =>
+                        setOpenPeople((prev) => {
+                          const next = new Set(prev);
+                          if (next.has(person.key)) next.delete(person.key);
+                          else next.add(person.key);
+                          return next;
+                        })
+                      }
+                    >
+                      <ChevronDown className={`size-4 transition-transform ${isOpen ? "rotate-180" : ""}`} aria-hidden="true" />
+                      {isOpen ? "Hide" : "Show"} {older.length} more {older.length === 1 ? "role" : "roles"}
+                    </button>
+                    {isOpen && <div className="flex flex-col gap-3 rounded-md bg-paper p-3">{older.map((r) => roleRow(r, false))}</div>}
+                  </>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
       </>

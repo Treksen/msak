@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { pastTermYears, termLabel, termSpan } from "../lib/terms";
 import { Check, Eye, EyeOff, Pencil, Plus, Trash2, X } from "lucide-react";
 import { api, errorMessage } from "../lib/api";
 import { useMe } from "../lib/auth";
@@ -7,7 +8,7 @@ import type { Lookup } from "../lib/directory";
 import type { LeaderLevel, PastRole } from "../lib/types";
 import { Alert, SelectInput, TextInput } from "./ui";
 
-/** "Chairperson · JKUAT (campus) · 2016–2018" */
+/** "Chairperson · JKUAT (campus) · 2016/17 – 2017/18" */
 export function pastRoleText(r: PastRole, lookup: Lookup): string {
   const where =
     r.level === "national"
@@ -15,7 +16,7 @@ export function pastRoleText(r: PastRole, lookup: Lookup): string {
       : r.level === "regional"
         ? `${lookup.association(r.association_id)?.code ?? "Regional"} (regional)`
         : `${lookup.institution(r.institution_id)?.name ?? "Campus"} (campus)`;
-  const years = r.from_year === r.to_year ? `${r.from_year}` : `${r.from_year}–${r.to_year}`;
+  const years = termSpan(r.from_year, r.to_year);
   return `${r.position} · ${where} · ${years}`;
 }
 
@@ -92,7 +93,7 @@ export function PastLeadershipSection() {
       </div>
       <p className="text-sm text-body">
         Positions you held in MSAK before — on your campus, in your region or nationally. A regional leader (or the national office for national
-        positions) confirms each one.
+        positions) confirms each one. This is a record of service; it doesn't give posting rights.
       </p>
       {error && <Alert tone="error">{error}</Alert>}
       {rows && rows.length > 0 && (
@@ -191,8 +192,7 @@ function AddPastRoleForm({
   const [assoc, setAssoc] = useState<number | null>(defaultAssociation);
   const [inst, setInst] = useState<number | null>(defaultInstitution);
   const [position, setPosition] = useState(initial?.position ?? "");
-  const [from, setFrom] = useState(String(initial?.from_year ?? thisYear - 2));
-  const [to, setTo] = useState(String(initial?.to_year ?? thisYear - 1));
+  const [term, setTerm] = useState(String(initial?.from_year ?? thisYear - 2));
   const [show, setShow] = useState(initial?.show_publicly ?? false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -208,8 +208,8 @@ function AddPastRoleForm({
         association_id: level === "national" ? null : assoc,
         institution_id: level === "institutional" ? inst : null,
         position,
-        from_year: Number(from),
-        to_year: Number(to),
+        from_year: Number(term),
+        to_year: Number(term),
         show_publicly: level !== "institutional" && show,
       };
       if (initial) await api.updatePastRole(initial.id, input);
@@ -256,16 +256,24 @@ function AddPastRoleForm({
           ))}
         </SelectInput>
       )}
-      <div className="grid grid-cols-2 gap-3 sm:col-span-2 sm:max-w-sm">
-        <TextInput label="From (year)" type="number" inputMode="numeric" min={1990} max={thisYear} value={from} onChange={(e) => setFrom(e.target.value)} />
-        <TextInput label="To (year)" type="number" inputMode="numeric" min={1990} max={thisYear} value={to} onChange={(e) => setTo(e.target.value)} />
+      <div className="sm:col-span-2 sm:max-w-sm">
+        <SelectInput
+          label="Term"
+          value={term}
+          onChange={(e) => setTerm(e.target.value)}
+          hint="Served more than one term? Add each term as a separate position."
+        >
+          {pastTermYears(undefined, initial?.from_year).map((y) => (
+            <option key={y} value={y}>
+              {termLabel(y)}
+            </option>
+          ))}
+        </SelectInput>
       </div>
-      {level !== "institutional" && (
-        <label className="flex items-start gap-2 text-sm text-body sm:col-span-2">
-          <input type="checkbox" className="mt-0.5 size-4 accent-[#0B1F4D]" checked={show} onChange={(e) => setShow(e.target.checked)} />
-          <span>Once confirmed, show my name and this position on the public Past leaders page.</span>
-        </label>
-      )}
+      <label className="flex items-start gap-2 text-sm text-body sm:col-span-2">
+        <input type="checkbox" className="mt-0.5 size-4 accent-[#0B1F4D]" checked={show} onChange={(e) => setShow(e.target.checked)} />
+        <span>Once confirmed, show my name and this position on the public Past leaders page.</span>
+      </label>
       {initial && initial.status !== "pending" && (
         <p className="text-[13px] text-muted sm:col-span-2">Saving sends this back for confirmation.</p>
       )}
