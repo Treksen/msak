@@ -7,7 +7,8 @@ import { useMe } from "../lib/auth";
 import { usePortal } from "../lib/portal";
 import type { Lookup } from "../lib/directory";
 import type { LeaderLevel, PastRole } from "../lib/types";
-import { Alert, SelectInput, TextInput } from "./ui";
+import { PositionInput } from "./PositionInput";
+import { Alert, SelectInput } from "./ui";
 
 /** "Chairperson · JKUAT (campus) · 2016/17 – 2017/18" */
 export function pastRoleText(r: PastRole, lookup: Lookup): string {
@@ -45,7 +46,7 @@ export function PastLeadershipSection() {
   useEffect(load, [load]);
   useLive(["past_roles"], load);
 
-  // arriving from the dashboard prompt (/app/past-leadership#past-leadership): scroll here and open the form
+  // arriving from the dashboard prompt (/app/leadership#past-leadership): scroll here and open the form
   useEffect(() => {
     if (rows === null || location.hash !== "#past-leadership") return;
     document.getElementById("past-leadership")?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -64,20 +65,13 @@ export function PastLeadershipSection() {
       setError(errorMessage(e));
     }
   }
-  async function togglePublic(r: PastRole) {
-    try {
-      await api.setPastRolePublic(r.id, !r.show_publicly);
-      load();
-    } catch (e) {
-      setError(errorMessage(e));
-    }
-  }
+
 
   return (
     <section id="past-leadership" aria-labelledby="past-h" className="card flex scroll-mt-24 flex-col gap-4 p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="past-h" className="font-serif text-xl font-semibold text-navy-900">
-          Your past positions
+          Past
         </h2>
         {!adding && (
           <button
@@ -93,10 +87,6 @@ export function PastLeadershipSection() {
           </button>
         )}
       </div>
-      <p className="text-sm text-body">
-        Positions you held in MSAK before — on your campus, in your region or nationally. A regional leader (or the national office for national
-        positions) confirms each one. This is a record of service; it doesn't give posting rights.
-      </p>
       {error && <Alert tone="error">{error}</Alert>}
       {rows && rows.length > 0 && (
         <ul className="flex flex-col gap-2">
@@ -146,17 +136,11 @@ export function PastLeadershipSection() {
               {r.hidden_by_admin && editing?.id !== r.id && (
                 <p className="mt-2 text-[13px] text-muted">Hidden from the public Past leaders page by MSAK. Contact MSAK through Help & feedback if this is a mistake.</p>
               )}
-              {r.status !== "declined" && !r.hidden_by_admin && editing?.id !== r.id && (
-                <label className="mt-2 flex items-start gap-2 text-[13px] text-body">
-                  <input type="checkbox" className="mt-0.5 size-4 accent-[#0B1F4D]" checked={r.show_publicly} onChange={() => void togglePublic(r)} />
-                  <span>Show my name for this position on the public Past leaders page{r.status === "pending" ? " (once confirmed)" : ""}.</span>
-                </label>
-              )}
             </li>
           ))}
         </ul>
       )}
-      {rows && rows.length === 0 && !adding && <p className="text-sm text-muted">No past positions added.</p>}
+      {rows && rows.length === 0 && !adding && <p className="text-sm text-muted">No past positions yet.</p>}
       {adding && (
         <AddPastRoleForm
           lookup={lookup}
@@ -195,7 +179,6 @@ function AddPastRoleForm({
   const [inst, setInst] = useState<number | null>(defaultInstitution);
   const [position, setPosition] = useState(initial?.position ?? "");
   const [term, setTerm] = useState(String(initial?.from_year ?? thisYear - 2));
-  const [show, setShow] = useState(initial?.show_publicly ?? true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const institutions = useMemo(() => lookup.institutionsInAssociation(assoc), [lookup, assoc]);
@@ -212,7 +195,8 @@ function AddPastRoleForm({
         position,
         from_year: Number(term),
         to_year: Number(term),
-        show_publicly: show,
+        // every confirmed position is shown publicly for now (an administrator can still hide one)
+        show_publicly: true,
       };
       if (initial) await api.updatePastRole(initial.id, input);
       else await api.addPastRole(input);
@@ -230,7 +214,7 @@ function AddPastRoleForm({
         <option value="regional">Regional (association)</option>
         <option value="national">National</option>
       </SelectInput>
-      <TextInput label="Position" value={position} onChange={(e) => setPosition(e.target.value)} placeholder="e.g. Chairperson, Secretary" maxLength={100} required />
+      <PositionInput value={position} onChange={setPosition} required />
       {level !== "national" && (
         <SelectInput
           label="Association"
@@ -263,7 +247,6 @@ function AddPastRoleForm({
           label="Term"
           value={term}
           onChange={(e) => setTerm(e.target.value)}
-          hint="Served more than one term? Add each term as a separate position."
         >
           {pastTermYears(undefined, initial?.from_year).map((y) => (
             <option key={y} value={y}>
@@ -272,10 +255,6 @@ function AddPastRoleForm({
           ))}
         </SelectInput>
       </div>
-      <label className="flex items-start gap-2 text-sm text-body sm:col-span-2">
-        <input type="checkbox" className="mt-0.5 size-4 accent-[#0B1F4D]" checked={show} onChange={(e) => setShow(e.target.checked)} />
-        <span>Once confirmed, show my name and this position on the public Past leaders page.</span>
-      </label>
       {initial && initial.status !== "pending" && (
         <p className="text-[13px] text-muted sm:col-span-2">Saving sends this back for confirmation.</p>
       )}
@@ -296,7 +275,7 @@ function AddPastRoleForm({
   );
 }
 
-/** Leader approvals → "Past leaders (alumni)": every past position this reviewer can see, by status. */
+/** Leaders → Past leaders → "Added past positions": every past position this reviewer can see, by status. */
 export function PastLeadersBoard({
   rows,
   names,
@@ -331,7 +310,7 @@ export function PastLeadersBoard({
   const adminActions = (r: PastRole) =>
     adminEditor && (
       <span className="flex flex-none flex-wrap gap-1">
-        {r.status === "confirmed" && (r.show_publicly || r.hidden_by_admin) && (
+        {r.status === "confirmed" && (
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => void toggleHidden(r)}>
             {r.hidden_by_admin ? <Eye className="size-4" aria-hidden="true" /> : <EyeOff className="size-4" aria-hidden="true" />}
             {r.hidden_by_admin ? "Show on public page" : "Hide from public"}
@@ -356,10 +335,6 @@ export function PastLeadersBoard({
   const shown = rows.filter((r) => r.status === tab);
   return (
     <section aria-label="Past leaders">
-      <p className="mb-3 max-w-3xl text-sm text-body">
-        Positions members held before, mostly alumni. Confirm only what you know (or have checked with past officials) to be true. Confirmed
-        national, regional and campus positions appear on the public Past leaders page unless the member chose to keep them private.
-      </p>
       <div role="tablist" aria-label="Status" className="mb-4 flex flex-wrap gap-1 rounded-md bg-[#f1eee5] p-1 sm:inline-flex">
         {tabs.map(([id, label]) => (
           <button
@@ -417,9 +392,7 @@ export function PastLeadersBoard({
                     {r.status === "confirmed"
                       ? r.hidden_by_admin
                         ? "Hidden from the public page by an administrator"
-                        : r.show_publicly
-                          ? "On the public Past leaders page"
-                          : "Not shown publicly (member's choice)"
+                        : "On the public Past leaders page"
                       : r.review_note
                         ? `“${r.review_note}”`
                         : ""}

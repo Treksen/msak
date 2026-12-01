@@ -7,6 +7,7 @@ import { useAuth } from "../../lib/auth";
 import { makeLookup } from "../../lib/directory";
 import type { Gender, LeaderLevel } from "../../lib/types";
 import { Alert, Modal, SelectInput, Spinner, TextInput } from "../../components/ui";
+import { PositionInput } from "../../components/PositionInput";
 import { policies } from "../../lib/policies";
 import { PolicySections } from "./Policies";
 import { useSeo } from "../../lib/seo";
@@ -484,13 +485,11 @@ export function RegisterPage() {
               ))}
             </div>
             {f.leader_level && (
-              <TextInput
+              <PositionInput
                 label="Your position"
                 value={f.leader_position}
-                onChange={(e) => set("leader_position", e.target.value)}
+                onChange={(v) => set("leader_position", v)}
                 error={errors.leader_position}
-                placeholder="e.g. Chairperson, Secretary, Treasurer"
-                maxLength={100}
               />
             )}
             {f.leader_level && (

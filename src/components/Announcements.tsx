@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
-import { Pencil, Trash2 } from "lucide-react";
+import { Link } from "react-router";
+import { ArrowRight, Pencil, Trash2 } from "lucide-react";
 import { api, errorMessage } from "../lib/api";
 import { audienceLabel, timeAgo } from "../lib/format";
 import { shortInstitution, type Lookup } from "../lib/directory";
@@ -14,6 +15,7 @@ export function AnnouncementItem({
   canEdit,
   onDeleted,
   compact,
+  highlight,
 }: {
   a: Announcement;
   lookup: Lookup;
@@ -22,6 +24,8 @@ export function AnnouncementItem({
   canEdit?: boolean;
   onDeleted?: () => void;
   compact?: boolean;
+  /** briefly marked when opened from a "View" link */
+  highlight?: boolean;
 }) {
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -35,7 +39,10 @@ export function AnnouncementItem({
         ? lookup.association(a.association_id)?.code
         : "MSAK";
   return (
-    <article className="flex flex-col gap-1.5 border-b border-[#efebe0] px-5 py-4 last:border-b-0">
+    <article
+      id={`announcement-${a.id}`}
+      className={`flex scroll-mt-24 flex-col gap-1.5 border-b border-[#efebe0] px-5 py-4 transition-colors duration-1000 last:border-b-0 ${highlight ? "bg-gold-50" : ""}`}
+    >
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
         <AudienceBadge audience={a.audience} />
         <span>
@@ -75,7 +82,11 @@ export function AnnouncementItem({
       ) : (
         <>
           <h3 className="text-base font-bold leading-snug text-ink">{a.title}</h3>
-          {!compact && <p className="whitespace-pre-line text-sm leading-relaxed text-body">{a.body}</p>}
+          {compact ? (
+            <p className="line-clamp-2 text-sm leading-relaxed text-body">{a.body}</p>
+          ) : (
+            <p className="whitespace-pre-line text-sm leading-relaxed text-body">{a.body}</p>
+          )}
         </>
       )}
       <div className="flex items-center justify-between gap-2 pt-1">
@@ -83,6 +94,12 @@ export function AnnouncementItem({
           {a.author_name} · {a.author_title}
         </p>
         <span className="flex gap-1">
+        {compact && (
+          <Link to={`/app/announcements?open=${a.id}`} className="btn btn-outline btn-sm no-underline" aria-label={`View announcement: ${a.title}`}>
+            View
+            <ArrowRight className="size-4" aria-hidden="true" />
+          </Link>
+        )}
         {canEdit && !editing && (
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(true)}>
             <Pencil className="size-4" aria-hidden="true" />

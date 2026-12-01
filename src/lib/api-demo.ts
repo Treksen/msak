@@ -3,6 +3,7 @@ import { isBannerLive } from "./banners";
 import { isAlumni, isRoleActive, kenyaToday, roleState } from "./academic";
 import { currentTermYear, termEnd } from "./terms";
 import type {
+  MemberStats,
   Announcement,
   Church,
   ChurchReport,
@@ -826,6 +827,77 @@ export function createDemoApi(): Api {
           };
         })
         .sort((a, b) => b.last_seen.localeCompare(a.last_seen));
+    },
+
+    async memberStats(): Promise<MemberStats> {
+      const people = s.profiles.filter((p) => p.verification !== "declined");
+      const camp = new Map<number, typeof people>();
+      people.forEach((p) => camp.set(p.institution_id, [...(camp.get(p.institution_id) ?? []), p]));
+      const instName = (id: number) => directory.institutions.find((i) => i.id === id)?.name ?? "Campus";
+      const assocCode = (id: number | null) => directory.associations.find((a) => a.id === id)?.code ?? null;
+      const regions = directory.associations
+        .map((a) => ({
+          id: a.id,
+          code: a.code,
+          name: a.name,
+          members: people.filter((p) => assocOf(p.institution_id) === a.id).length,
+          campuses: [...camp.keys()].filter((i) => assocOf(i) === a.id).length,
+          churches: s.churches.filter((c) => c.status === "published" && c.association_id === a.id).length,
+        }))
+        .sort((x, y) => y.members - x.members || x.code.localeCompare(y.code));
+      const months: string[] = [];
+      const d = new Date(`${kenyaToday().slice(0, 7)}-15T12:00:00Z`);
+      for (let i = 11; i >= 0; i--) {
+        const x = new Date(d);
+        x.setUTCMonth(d.getUTCMonth() - i);
+        months.push(x.toISOString().slice(0, 7));
+      }
+      const mine = profileOf(me());
+      const myAssoc = mine ? assocOf(mine.institution_id) : null;
+      const active = s.roles.filter(isRoleActive);
+      const rankInRegion = (inst: number) => {
+        const n = camp.get(inst)?.length ?? 0;
+        return 1 + [...camp.entries()].filter(([i, l]) => assocOf(i) === assocOf(inst) && l.length > n).length;
+      };
+      const myList = mine ? camp.get(mine.institution_id) ?? [] : [];
+      const years = new Map<number, number>();
+      myList.filter((p) => !isAlumni(p)).forEach((p) => years.set(p.year_of_study, (years.get(p.year_of_study) ?? 0) + 1));
+      const myRegion = regions.find((r) => r.id === myAssoc);
+      return {
+        totals: {
+          members: people.length,
+          students: people.filter((p) => !isAlumni(p)).length,
+          alumni: people.filter((p) => isAlumni(p)).length,
+          campuses: camp.size,
+          churches: s.churches.filter((c) => c.status === "published").length,
+          churches_confirmed: s.churches.filter((c) => c.status === "published" && c.location_verified).length,
+        },
+        leaders: {
+          national: active.filter((r) => r.level === "national").length,
+          regional: active.filter((r) => r.level === "regional").length,
+          institutional: active.filter((r) => r.level === "institutional").length,
+        },
+        by_association: regions,
+        monthly: months.map((m) => ({ month: m, count: people.filter((p) => p.created_at.slice(0, 7) === m).length })),
+        top_campuses: [...camp.entries()]
+          .map(([i, l]) => ({ name: instName(i), association: assocCode(assocOf(i)), members: l.length }))
+          .sort((x, y) => y.members - x.members || x.name.localeCompare(y.name))
+          .slice(0, 10),
+        my_campus: mine
+          ? {
+              name: instName(mine.institution_id),
+              members: myList.length,
+              students: myList.filter((p) => !isAlumni(p)).length,
+              alumni: myList.filter((p) => isAlumni(p)).length,
+              rank_in_region: myList.length ? rankInRegion(mine.institution_id) : null,
+              campuses_in_region: [...camp.keys()].filter((i) => assocOf(i) === myAssoc).length,
+              by_year: [...years.entries()].sort((x, y) => x[0] - y[0]).map(([year, count]) => ({ year, count })),
+            }
+          : null,
+        my_region: myRegion
+          ? { ...myRegion, rank: 1 + regions.filter((r) => r.members > myRegion.members).length, regions: regions.length }
+          : null,
+      };
     },
 
     async adminBackup() {

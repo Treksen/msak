@@ -196,6 +196,8 @@ html.msak-dark {
   --color-gold-700: #dcb867;
   --color-gold-800: #e8c983;
   --color-navy-50: #1b2848;
+  /* chart bars stay visible on dark cards */
+  --chart-bar: #8aa4e6;
 }
 html.msak-dark .bg-white { background-color: var(--surface); }
 html.msak-dark .bg-white\/90 { background-color: rgb(19 30 58 / 0.92); }

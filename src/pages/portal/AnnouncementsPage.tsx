@@ -39,6 +39,22 @@ export function AnnouncementsPage() {
   }, [load]);
   useLive(["announcements"], load);
 
+  // opened from "View" on Overview: scroll to that announcement and mark it for a moment
+  const openId = params.get("open");
+  const [highlightId, setHighlightId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!openId || !items) return;
+    if (!items.some((a) => a.id === openId)) return;
+    setFilter("all");
+    setHighlightId(openId);
+    const t1 = setTimeout(() => document.getElementById(`announcement-${openId}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+    const t2 = setTimeout(() => setHighlightId(null), 3000);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+    };
+  }, [openId, items]);
+
   const shown = (items ?? []).filter((a) => filter === "all" || a.audience === filter);
   const closeComposer = () => setParams({}, { replace: true });
 
@@ -54,9 +70,7 @@ export function AnnouncementsPage() {
             </button>
           )
         }
-      >
-        From your campus, your association and the national office.
-      </PageHeader>
+      />
       {me.profile && me.profile.verification !== "verified" && (
         <div className="mb-4">
           <Alert tone="info">You'll see campus and regional announcements once a leader confirms your membership. National ones are below.</Alert>
@@ -86,7 +100,15 @@ export function AnnouncementsPage() {
       ) : (
         <div className="card overflow-hidden">
           {shown.map((a) => (
-            <AnnouncementItem key={a.id} a={a} lookup={lookup} canDelete={a.author_id === me.userId || me.isAdmin} canEdit={me.isAdmin} onDeleted={load} />
+            <AnnouncementItem
+              key={a.id}
+              a={a}
+              lookup={lookup}
+              canDelete={a.author_id === me.userId || me.isAdmin}
+              canEdit={me.isAdmin}
+              onDeleted={load}
+              highlight={a.id === highlightId}
+            />
           ))}
         </div>
       )}

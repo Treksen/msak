@@ -18,6 +18,7 @@ import type {
   CampusMember,
   DeviceRow,
   BackupData,
+  MemberStats,
   YearLeader,
   FeedbackItem,
   HomeBanner,
@@ -102,6 +103,8 @@ export interface Api {
   adminDevices(): Promise<DeviceRow[]>;
   /** Admin: everything in the portal, for the one-click backup. */
   adminBackup(): Promise<BackupData>;
+  /** Counts and charts for every member's Overview page. */
+  memberStats(): Promise<MemberStats>;
   /** Owner: sign a device out remotely (all = every device of that person). Returns how many were signed out. */
   signOutDevice(id: number, all?: boolean): Promise<number>;
   /** Has the owner signed this device out? (checked regularly by the app) */

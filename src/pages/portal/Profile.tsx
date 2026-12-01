@@ -64,7 +64,7 @@ export function ProfilePage() {
 
   return (
     <div className="flex flex-col gap-8">
-      <PageHeader title="My profile">Keep your details current so you receive the right announcements.</PageHeader>
+      <PageHeader title="My profile" />
 
       {isAlumni(p) && !alumniOk && (
         <Alert tone="info">
@@ -86,7 +86,7 @@ export function ProfilePage() {
       <form onSubmit={save} className="card grid gap-4 p-5 sm:grid-cols-2 sm:p-6">
         <h2 className="font-serif text-xl font-semibold text-navy-900 sm:col-span-2">Personal details</h2>
         <TextInput label="Full name" name="full_name" defaultValue={p.full_name} required minLength={2} maxLength={120} />
-        <TextInput label="Email" value={me.email ?? ""} disabled hint="" />
+        <TextInput label="Email" value={me.email ?? ""} disabled hint="To change it, ask in Help & feedback." />
         <TextInput label="Phone" name="phone" type="tel" defaultValue={p.phone} required />
         <SelectInput label="Gender" name="gender" defaultValue={p.gender}>
           <option>Male</option>
@@ -232,7 +232,6 @@ function PhotoCard({ name, path }: { name: string; path?: string | null }) {
           <h2 id="photo-h" className="font-serif text-xl font-semibold text-navy-900">
             Profile photo
           </h2>
-          <p className="mt-1 text-sm text-muted">A clear photo of your face helps leaders recognise and confirm you. It's cropped to a square.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => void choose(e.target.files?.[0])} />

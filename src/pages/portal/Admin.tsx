@@ -10,7 +10,6 @@ import { timeAgo } from "../../lib/format";
 import type { FeedbackItem, HomeBanner } from "../../lib/types";
 import { bannerStatus, formatEventDates, fromLocalInput, toLocalInput } from "../../lib/banners";
 import { HomeBannerStrip } from "../../components/HomeBanner";
-import { AdminDashboardPanel } from "../../components/AdminDashboard";
 import { Avatar } from "../../components/Avatar";
 import { Alert, EmptyState, Modal, PageHeader, SelectInput, TextInput } from "../../components/ui";
 
@@ -32,7 +31,7 @@ export function AdminPage() {
   if (!perms.isAdmin) return <Navigate to="/app" replace />;
 
   const shortcuts = [
-    { to: "/app/leaders", icon: BadgeCheck, title: "Leader approvals", text: "Verify national and regional leaders; revoke roles." },
+    { to: "/app/leaders", icon: BadgeCheck, title: "Leaders", text: "Approve, revoke and hide leaders, current and past." },
     { to: "/app/members", icon: Users, title: "Members", text: "Search, export to CSV, add administrators." },
     { to: "/app/churches", icon: MapPin, title: "Churches", text: "Edit any church, confirm suggestions anywhere." },
     { to: "/app/documents", icon: FileText, title: "Documents", text: "Upload the constitution, guidelines and forms." },
@@ -50,8 +49,6 @@ export function AdminPage() {
       <PageHeader eyebrow="Administration" title="Run the portal">
         Everything administrators can do. Leaders handle their own scope; you can step in anywhere.
       </PageHeader>
-
-      <AdminDashboardPanel />
 
       <h2 className="-mb-4 font-serif text-xl font-semibold text-navy-900">Tools</h2>
       <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

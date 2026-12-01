@@ -9,6 +9,7 @@ import { levelLabel } from "../lib/format";
 import type { AdminRoleInput, Gender, LeaderLevel, LeaderRole, MemberRow, PastRole, Verification } from "../lib/types";
 import { pastRoleText } from "./PastLeadership";
 import { Alert, SelectInput, StatusBadge, TextInput } from "./ui";
+import { PositionInput } from "./PositionInput";
 
 /**
  * Administrators: everything about one member in one place — profile, confirmation status,
@@ -359,7 +360,6 @@ function EarlierTermForm({
   const wanted = Math.min((role.term_year ?? latest) - 1, latest);
   // default: the term just before this one, or the latest still free
   const [year, setYear] = useState<number>(options.includes(wanted) ? wanted : (options[options.length - 1] ?? wanted));
-  const [show, setShow] = useState(role.show_publicly !== false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   async function submit(e: FormEvent) {
@@ -367,7 +367,7 @@ function EarlierTermForm({
     setBusy(true);
     setError(null);
     try {
-      await onSave(position.trim(), year, show);
+      await onSave(position.trim(), year, true);
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -379,7 +379,7 @@ function EarlierTermForm({
       <p className="text-sm font-semibold text-navy-900 sm:col-span-2">
         Earlier term — {levelLabel[role.level]} · same place as {role.position}
       </p>
-      <TextInput label="Position held then" value={position} onChange={(e) => setPosition(e.target.value)} hint="Change it if they held another post, e.g. Vice Chairperson." />
+      <PositionInput label="Position held then" value={position} onChange={setPosition} />
       <SelectInput label="Term" value={year} onChange={(e) => setYear(Number(e.target.value))}>
         {options.map((y) => (
           <option key={y} value={y}>
@@ -387,10 +387,6 @@ function EarlierTermForm({
           </option>
         ))}
       </SelectInput>
-      <label className="flex items-start gap-2 text-sm text-body sm:col-span-2">
-        <input type="checkbox" className="mt-0.5 size-4 accent-[#0B1F4D]" checked={show} onChange={(e) => setShow(e.target.checked)} />
-        <span>Show on the public Past leaders page</span>
-      </label>
       {error && (
         <div className="sm:col-span-2">
           <Alert tone="error">{error}</Alert>
@@ -431,7 +427,7 @@ function RoleForm({ lookup, initial, onCancel, onSave }: { lookup: Lookup; initi
   return (
     <form onSubmit={submit} className="grid gap-3 rounded-md border border-line bg-paper p-3 sm:grid-cols-2">
       <ScopeFields lookup={lookup} level={level} assoc={assoc} inst={inst} onLevel={setLevel} onAssoc={setAssoc} onInst={setInst} />
-      <TextInput label="Position" value={position} onChange={(e) => setPosition(e.target.value)} placeholder="e.g. Chairperson" />
+      <PositionInput value={position} onChange={setPosition} />
       {initial && (
         <SelectInput label="Status" value={status} onChange={(e) => setStatus(e.target.value as LeaderRole["status"])}>
           <option value="approved">Approved (active)</option>
@@ -533,7 +529,6 @@ export function PastForm({ lookup, initial, onCancel, onSaved }: { lookup: Looku
   const [position, setPosition] = useState(initial.position);
   const [term, setTerm] = useState(String(initial.from_year));
   const [status, setStatus] = useState(initial.status);
-  const [show, setShow] = useState(initial.show_publicly);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   async function submit(e: FormEvent) {
@@ -548,7 +543,7 @@ export function PastForm({ lookup, initial, onCancel, onSaved }: { lookup: Looku
         position,
         from_year: Number(term),
         to_year: Number(term),
-        show_publicly: show,
+        show_publicly: true,
         status,
       });
       onSaved();
@@ -560,7 +555,7 @@ export function PastForm({ lookup, initial, onCancel, onSaved }: { lookup: Looku
   return (
     <form onSubmit={submit} className="grid gap-3 rounded-md border border-line bg-paper p-3 sm:grid-cols-2">
       <ScopeFields lookup={lookup} level={level} assoc={assoc} inst={inst} onLevel={setLevel} onAssoc={setAssoc} onInst={setInst} />
-      <TextInput label="Position" value={position} onChange={(e) => setPosition(e.target.value)} />
+      <PositionInput value={position} onChange={setPosition} />
       <SelectInput label="Term" value={term} onChange={(e) => setTerm(e.target.value)}>
         {pastTermYears(undefined, initial.from_year).map((y) => (
           <option key={y} value={y}>
@@ -573,12 +568,6 @@ export function PastForm({ lookup, initial, onCancel, onSaved }: { lookup: Looku
         <option value="pending">Waiting for confirmation</option>
         <option value="declined">Not confirmed</option>
       </SelectInput>
-      {level !== "institutional" && (
-        <label className="flex items-center gap-2 text-sm text-body sm:col-span-2">
-          <input type="checkbox" className="size-4 accent-[#0B1F4D]" checked={show} onChange={(e) => setShow(e.target.checked)} />
-          Show on the public Past leaders page (only with the member's agreement)
-        </label>
-      )}
       {error && (
         <div className="sm:col-span-2">
           <Alert tone="error">{error}</Alert>

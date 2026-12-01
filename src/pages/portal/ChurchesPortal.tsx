@@ -68,11 +68,7 @@ export function ChurchesPortalPage() {
 
   return (
     <div>
-      <PageHeader eyebrow="Local churches" title="Church map">
-        {manageable.length > 0
-          ? "Visiting a church? Tap “Add a church”, then “Use my location” while you're there to pin it exactly. Review members' suggestions below."
-          : "Find a Sabbath fellowship near you. Know one that's missing? Suggest it and a leader will confirm it."}
-      </PageHeader>
+      <PageHeader eyebrow="Local churches" title="Church map" />
 
       {suggestions.length > 0 && (
         <div className="mb-6">

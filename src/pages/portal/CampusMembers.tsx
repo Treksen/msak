@@ -40,9 +40,7 @@ export function CampusMembersPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Campus members">
-        Members confirmed at {campus ?? "your campus"}. Contact details stay private — reach people through your campus leaders.
-      </PageHeader>
+      <PageHeader title="Campus members" eyebrow={campus ?? undefined} />
 
       {failed ? (
         <Alert tone="error">The members list couldn't be loaded. Please try again shortly.</Alert>
@@ -63,28 +61,39 @@ export function CampusMembersPage() {
               className="input w-full pl-9"
             />
           </div>
-          <p className="text-sm text-muted">
-            {filtered.length} {filtered.length === 1 ? "member" : "members"}
-            {q && ` matching “${q}”`}
-          </p>
-          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {filtered.map((m) => (
-              <li key={m.id} className="card flex items-center gap-3 p-4">
-                <Avatar name={m.full_name} path={m.photo_path} size={48} />
-                <div className="min-w-0">
-                  <p className="truncate font-semibold text-navy-900">
-                    {m.full_name}
-                    {m.id === me.userId && <span className="ml-1 text-[12px] font-normal text-muted">(you)</span>}
-                  </p>
-                  <p className="truncate text-[13px] text-body">{m.course}</p>
-                  <p className="text-[12px] text-muted">
-                    {isAlumni(m) ? `Alumni · completed ${m.expected_completion_year}` : `Year ${m.year_of_study}`}
-                    {m.leader_level && ` · ${m.leader_position ?? `${levelLabel[m.leader_level]} leader`}`}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ul>
+          {(
+            [
+              ["Current students", filtered.filter((m) => !isAlumni(m)).sort((a, b) => b.year_of_study - a.year_of_study || a.full_name.localeCompare(b.full_name))],
+              ["Alumni", filtered.filter((m) => isAlumni(m)).sort((a, b) => b.expected_completion_year - a.expected_completion_year || a.full_name.localeCompare(b.full_name))],
+            ] as const
+          ).map(([title, list]) =>
+            list.length === 0 ? null : (
+              <section key={title} aria-label={title} className="flex flex-col gap-3">
+                <h2 className="font-serif text-xl font-semibold text-navy-900">
+                  {title} <span className="font-sans text-sm font-normal text-muted">{list.length}</span>
+                </h2>
+                <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {list.map((m) => (
+                    <li key={m.id} className="card flex items-center gap-3 p-4">
+                      <Avatar name={m.full_name} path={m.photo_path} size={48} />
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold text-navy-900">
+                          {m.full_name}
+                          {m.id === me.userId && <span className="ml-1 text-[12px] font-normal text-muted">(you)</span>}
+                        </p>
+                        <p className="truncate text-[13px] text-body">{m.course}</p>
+                        <p className="text-[12px] text-muted">
+                          {isAlumni(m) ? `Completed ${m.expected_completion_year}` : `Year ${m.year_of_study}`}
+                          {m.leader_level && ` · ${m.leader_position ?? `${levelLabel[m.leader_level]} leader`}`}
+                        </p>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ),
+          )}
+          {filtered.length === 0 && <p className="text-sm text-muted">No one matches “{q}”.</p>}
         </>
       )}
     </div>

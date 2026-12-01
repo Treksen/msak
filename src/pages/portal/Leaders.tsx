@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useLive } from "../../lib/live";
 import { currentTermYear, pastTermYears, requestableTerms, termEnd, termLabel, termRange, termText } from "../../lib/terms";
 import { Navigate, useSearchParams } from "react-router";
-import { ChevronDown, Phone } from "lucide-react";
+import { ChevronDown, Eye, EyeOff, Phone } from "lucide-react";
 import { api, errorMessage } from "../../lib/api";
 import { usePortal } from "../../lib/portal";
 import { formatDate, levelLabel, timeAgo } from "../../lib/format";
@@ -14,13 +14,13 @@ import { PastForm } from "../../components/ManageMember";
 import { useMe } from "../../lib/auth";
 import { pastLeadersPublic } from "../../lib/pastLeadersSetting";
 
-type Tab = "waiting" | "active" | "expired" | "rejected" | "revoked";
+type Tab = "waiting" | "active" | "rejected" | "ended";
 const tabs: { id: Tab; label: string; states: RoleState[] }[] = [
   { id: "waiting", label: "Waiting", states: ["pending", "renewal"] },
   { id: "active", label: "Active leaders", states: ["active"] },
-  { id: "expired", label: "Expired", states: ["expired"] },
   { id: "rejected", label: "Declined", states: ["rejected"] },
-  { id: "revoked", label: "Revoked", states: ["revoked"] },
+  // shown under Past leaders: terms that ended, and roles revoked or stepped down from
+  { id: "ended", label: "Ended terms", states: ["expired", "revoked"] },
 ];
 
 /**
@@ -58,12 +58,13 @@ export function LeadersPage() {
       .catch(() => setPast([]));
   }, [me.userId]);
   useEffect(() => {
-    document.title = "Leader approvals — MSAK";
+    document.title = "Leaders — MSAK";
     load();
   }, [load]);
   useLive(["leader_roles", "past_roles", "profiles", "site_settings"], load);
 
   const [openPeople, setOpenPeople] = useState<Set<string>>(new Set());
+  const [pastTab, setPastTab] = useState<"ended" | "added">("ended");
   // bulk approve: tick several waiting requests and approve them together
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [bulkBusy, setBulkBusy] = useState<string | null>(null);
@@ -124,7 +125,8 @@ export function LeadersPage() {
   }
 
   const inTab = (t: Tab) => (r: LeaderRoleWithPerson) => tabs.find((x) => x.id === t)!.states.includes(roleState(r));
-  const shown = (rows ?? []).filter(inTab(tab));
+  const listTab: Tab = view === "past" ? "ended" : tab;
+  const shown = (rows ?? []).filter(inTab(listTab));
   // one card per person; their roles listed newest term first
   const people = (() => {
     const byPerson = new Map<string, { person: { key: string; name: string; institutionId: number | null; phone: string | null }; roles: LeaderRoleWithPerson[] }>();
@@ -146,13 +148,7 @@ export function LeadersPage() {
 
   return (
     <div>
-      <PageHeader eyebrow={perms.isAdmin ? "Administration" : "Leader tools"} title="Leader approvals">
-        {perms.isAdmin
-          ? "You verify national and regional leaders. Regional leaders verify campus leaders in their association — you can step in for any of them."
-          : perms.approvesAll
-            ? "As a national leader you verify leaders at every level — national, regional and campus — and past leadership. You can't review your own request."
-            : `You verify campus (institutional) leaders in ${lookup.association(perms.myAssociationId)?.code ?? "your association"}. Confirm the person really holds the position before approving — approved leaders can post to their whole campus immediately.`}
-      </PageHeader>
+      <PageHeader eyebrow={perms.isAdmin ? "Administration" : "Leader tools"} title="Leaders" />
       {/* Two categories, each with its own count */}
       <div role="tablist" aria-label="Category" className="mb-6 grid max-w-3xl gap-2 sm:grid-cols-2">
         {(
@@ -164,7 +160,13 @@ export function LeadersPage() {
               "active",
               (rows ?? []).filter((r) => ["pending", "renewal"].includes(roleState(r))).length,
             ],
-            ["past", "Past leaders (alumni)", (past ?? []).filter((r) => r.status === "confirmed").length, "confirmed", (past ?? []).filter((r) => r.status === "pending").length],
+            [
+              "past",
+              "Past leaders",
+              (rows ?? []).filter(inTab("ended")).length + (past ?? []).filter((r) => r.status === "confirmed").length,
+              "served",
+              (past ?? []).filter((r) => r.status === "pending").length,
+            ],
           ] as const
         ).map(([id, label, total, totalWord, waiting]) => (
           <button
@@ -199,7 +201,28 @@ export function LeadersPage() {
       </div>
 
       {view === "past" && perms.isAdmin && <PublicPageSwitch />}
-      {view === "past" ? (
+      {view === "past" && (
+        <div role="tablist" aria-label="Past leaders" className="mb-4 flex flex-wrap gap-1 rounded-md bg-[#f1eee5] p-1 sm:inline-flex">
+          {(
+            [
+              ["ended", "Ended terms", (rows ?? []).filter(inTab("ended")).length],
+              ["added", "Added past positions", (past ?? []).length],
+            ] as const
+          ).map(([id, label, n]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={pastTab === id}
+              onClick={() => setPastTab(id)}
+              className={`rounded px-3.5 py-2 text-sm font-semibold ${pastTab === id ? "bg-white text-navy-900 shadow-sm" : "text-muted"}`}
+            >
+              {label} <span className="ml-1 opacity-70">{n}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {view === "past" && pastTab === "added" ? (
         past === null ? (
           <Spinner />
         ) : (
@@ -214,8 +237,9 @@ export function LeadersPage() {
         )
       ) : (
       <>
+      {view === "current" && (
       <div role="tablist" aria-label="Status" className="mb-4 flex flex-wrap gap-1 rounded-md bg-[#f1eee5] p-1 sm:inline-flex">
-        {tabs.map((t) => (
+        {tabs.filter((t) => t.id !== "ended").map((t) => (
           <button
             key={t.id}
             type="button"
@@ -228,6 +252,7 @@ export function LeadersPage() {
           </button>
         ))}
       </div>
+      )}
 
       {error && (
         <div className="mb-4">
@@ -235,7 +260,7 @@ export function LeadersPage() {
         </div>
       )}
 
-      {tab === "waiting" &&
+      {listTab === "waiting" &&
         (() => {
           const eligible = shown.filter(bulkable);
           if (eligible.length < 2) return null;
@@ -274,7 +299,7 @@ export function LeadersPage() {
       {rows === null ? (
         <Spinner />
       ) : shown.length === 0 ? (
-        <EmptyState title={tab === "waiting" ? "No requests waiting" : "Nothing here"} />
+        <EmptyState title={listTab === "waiting" ? "No requests waiting" : "Nothing here"} />
       ) : (
         <ul className="card divide-y divide-[#efebe0]">
           {people.map(({ person, roles: list }) => {
@@ -284,7 +309,7 @@ export function LeadersPage() {
               <div key={r.id} className={`flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between ${first ? "" : "border-t border-line pt-3"}`}>
                 <div className="min-w-0">
                 <p className="text-sm text-body">
-                  {tab === "waiting" && bulkable(r) && (
+                  {listTab === "waiting" && bulkable(r) && (
                     <input
                       type="checkbox"
                       className="mr-2 size-4 align-[-3px] accent-navy-900"
@@ -329,6 +354,12 @@ export function LeadersPage() {
                   ) : null}
                 </p>
                 {r.review_note && <p className="mt-1 text-[13px] italic text-muted">“{r.review_note}”</p>}
+                {perms.isAdmin && r.hidden_by_admin && (
+                  <p className="mt-1 inline-flex items-center gap-1 text-[12px] font-semibold text-gold-800">
+                    <EyeOff className="size-3.5" aria-hidden="true" />
+                    Hidden from the public Past leaders page
+                  </p>
+                )}
               </div>
               <div className="flex flex-none flex-wrap items-center gap-2">
                 {roleState(r) === "renewal" && <span className="badge badge-pending self-center">Renewal</span>}
@@ -380,6 +411,18 @@ export function LeadersPage() {
                     </button>
                   </>
                 ) : null}
+                {perms.isAdmin && (r.status === "approved" || r.status === "revoked") && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    disabled={busyId === r.id}
+                    title={r.hidden_by_admin ? "Hidden from the public Past leaders page" : "Shown on the public Past leaders page"}
+                    onClick={() => void act(r.id, () => api.adminHideLeaderRole(r.id, !r.hidden_by_admin))}
+                  >
+                    {r.hidden_by_admin ? <Eye className="size-4" aria-hidden="true" /> : <EyeOff className="size-4" aria-hidden="true" />}
+                    {r.hidden_by_admin ? "Show on public" : "Hide from public"}
+                  </button>
+                )}
                 {perms.isAdmin && r.status === "approved" && (
                   <label className="flex items-center gap-1.5 text-[13px] text-muted">
                     Term

@@ -43,14 +43,13 @@ export function SettingsPage() {
 
   return (
     <div className="flex flex-col gap-8">
-      <PageHeader title="Settings">Your password and how the portal looks.</PageHeader>
+      <PageHeader title="Settings" />
 
       <section aria-labelledby="look-h" className="card flex flex-col gap-4 p-5 sm:p-6">
         <div>
           <h2 id="look-h" className="font-serif text-xl font-semibold text-navy-900">
             Appearance
           </h2>
-          <p className="mt-1 text-sm text-muted">Saved on this device. The public website keeps its usual look.</p>
         </div>
         <div role="radiogroup" aria-labelledby="look-h" className="grid gap-3 sm:grid-cols-3">
           {looks.map((l) => {
@@ -82,9 +81,6 @@ export function SettingsPage() {
           <h2 id="pw-h" className="font-serif text-xl font-semibold text-navy-900">
             Change password
           </h2>
-          <p className="mt-1 text-sm text-muted">
-            For {me.email ?? "your account"}. You stay signed in on this device.
-          </p>
         </div>
         <input type="email" name="username" autoComplete="username" value={me.email ?? ""} readOnly hidden />
         <TextInput label="New password" name="password" type="password" autoComplete="new-password" minLength={8} required hint="At least 8 characters." />

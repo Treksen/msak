@@ -195,7 +195,7 @@ export function PastLeadersPage() {
           <Link to="/register" className="font-semibold">
             join
           </Link>{" "}
-          and add your past positions under Past leadership.
+          and add your past positions under My leadership.
         </p>
       )}
 
@@ -349,7 +349,7 @@ export function PastLeadersPage() {
       {years.length > 0 && (
         <p className="mt-12 text-sm text-muted">
           Served as an MSAK leader and not listed? Add your past positions under{" "}
-          <Link to="/app/past-leadership#past-leadership">Past leadership</Link> in the member portal.
+          <Link to="/app/leadership#past-leadership">My leadership</Link> in the member portal.
         </p>
       )}
     </div>

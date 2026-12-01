@@ -174,7 +174,7 @@ export function HomePage() {
             </div>
             <p className="min-h-[3em] text-sm leading-relaxed text-muted" aria-live="polite">
               {assoc === "all"
-                ? `${churches.length} churches mapped across Kenya so far.`
+                ? `${churches.length} ${churches.length === 1 ? "church" : "churches"} mapped across Kenya so far.`
                 : `${lookup.association(assoc)?.name} · ${lookup
                     .countiesOf(assoc)
                     .map((c) => c.name)

@@ -286,7 +286,7 @@ export function MembersPage() {
           <p className="mb-2 text-sm text-muted">
             {status === "declined"
               ? `${shown.length} declined — not counted as members, not in exports, and removed automatically 30 days after the decision.`
-              : `${shown.length} members`}
+              : `${shown.length} ${shown.length === 1 ? "member" : "members"}`}
           </p>
           <div className="card overflow-x-auto">
             <table className="w-full min-w-[720px] text-left text-sm">
@@ -481,7 +481,7 @@ function PendingMember({
             {m.full_name}
           </p>
           <p className="text-[13px] text-body">
-            {place} · {m.course} · Year {m.year_of_study}
+            {place} · {m.course} · {isAlumni(m) ? `Completed ${m.expected_completion_year}` : `Year ${m.year_of_study}`}
           </p>
           <p className="text-[13px] text-muted">
             <a href={`tel:${m.phone.replace(/\s/g, "")}`}>{m.phone}</a> · joined {timeAgo(m.created_at)}

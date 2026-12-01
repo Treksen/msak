@@ -111,6 +111,25 @@ export type YearLeader = {
 };
 
 /** One signed-in device, for the admin page. */
+/** Counts and charts every member can see on Overview (never names or contact details). */
+export type MemberStats = {
+  totals: { members: number; students: number; alumni: number; campuses: number; churches: number; churches_confirmed: number };
+  leaders: { national: number; regional: number; institutional: number };
+  by_association: { id: number; code: string; name: string; members: number; campuses: number; churches: number }[];
+  monthly: { month: string; count: number }[];
+  top_campuses: { name: string; association: string | null; members: number }[];
+  my_campus: {
+    name: string;
+    members: number;
+    students: number;
+    alumni: number;
+    rank_in_region: number | null;
+    campuses_in_region: number;
+    by_year: { year: number; count: number }[];
+  } | null;
+  my_region: { code: string; name: string; members: number; campuses: number; churches: number; rank: number; regions: number } | null;
+};
+
 /** One-click backup: every record, one sheet per kind (the owner also gets the logs). */
 export type BackupData = {
   generated_at: string;

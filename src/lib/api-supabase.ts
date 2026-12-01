@@ -3,6 +3,7 @@ import type { Api } from "./api";
 import { isBannerLive } from "./banners";
 import type {
   BackupData,
+  MemberStats,
   Announcement,
   Church,
   ChurchReport,
@@ -348,6 +349,10 @@ export function createSupabaseApi(sb: SupabaseClient): Api {
 
     async adminDevices() {
       return (check(await sb.rpc("admin_devices")) ?? []) as DeviceRow[];
+    },
+
+    async memberStats() {
+      return check(await sb.rpc("member_stats")) as MemberStats;
     },
 
     async adminBackup() {

@@ -50,9 +50,7 @@ export function DocumentsPage() {
             </button>
           )
         }
-      >
-        Constitutions, guidelines and forms shared with members.
-      </PageHeader>
+      />
       {waiting && (
         <div className="mb-4">
           <Alert tone="info">The document library opens once a leader confirms your membership.</Alert>

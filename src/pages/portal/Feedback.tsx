@@ -37,7 +37,7 @@ export function FeedbackPage() {
   return (
     <div className="grid gap-8 lg:grid-cols-[1fr_320px]">
       <div>
-        <PageHeader title="Help & feedback">Something not working, a missing institution, or an idea? Tell us.</PageHeader>
+        <PageHeader title="Help & feedback" />
         <form onSubmit={submit} className="card flex flex-col gap-5 p-5 sm:p-6">
           <fieldset>
             <legend className="field-label">How is the portal working for you?</legend>

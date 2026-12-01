@@ -174,7 +174,6 @@ export function ChurchForm({ lookup, manageable, defaultAssociationId, church, o
             {locating ? "Finding you…" : "Use my location"}
           </button>
         </div>
-        <p className="text-sm text-muted">Standing at the church? Use your location. Otherwise tap the map, then drag the pin to the exact spot.</p>
         <PinPicker value={pin} onChange={(p) => { setPin(p); setAccuracy(null); }} />
         <div className="flex flex-col gap-2 rounded-md border border-line bg-paper p-3">
           <label htmlFor="paste-pos" className="text-sm font-semibold text-navy-900">
@@ -244,7 +243,6 @@ export function ChurchForm({ lookup, manageable, defaultAssociationId, church, o
               <input type="file" accept="image/*" capture="environment" className="sr-only" disabled={uploading} onChange={(e) => void choosePhoto(e.target.files?.[0])} />
             </label>
           )}
-          <p className="text-[13px] text-muted">The outside of the building helps visitors recognise it. Photos are resized on your phone before upload.</p>
         </section>
       )}
 
@@ -304,11 +302,10 @@ export function ChurchForm({ lookup, manageable, defaultAssociationId, church, o
             type="url"
             defaultValue={church?.maps_url ?? ""}
             placeholder="https://maps.app.goo.gl/…"
-            hint="If left empty, Directions uses the pin."
           />
         </div>
         <div className="sm:col-span-2">
-          <TextArea label="Notes" name="notes" defaultValue={church?.notes ?? ""} rows={3} maxLength={1000} hint="Landmarks, parking, anything that helps a visitor." />
+          <TextArea label="Notes" name="notes" defaultValue={church?.notes ?? ""} rows={3} maxLength={1000} placeholder="Landmarks, parking…" />
         </div>
       </section>
 

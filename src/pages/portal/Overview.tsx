@@ -11,6 +11,8 @@ import { formatDate, levelLabel } from "../../lib/format";
 import type { Announcement, Church, LeaderRoleWithPerson } from "../../lib/types";
 import { AnnouncementItem } from "../../components/Announcements";
 import { InstallPrompt } from "../../components/InstallPrompt";
+import { AdminDashboardPanel } from "../../components/AdminDashboard";
+import { MemberStatsPanel } from "../../components/MemberStats";
 import { Alert, EmptyState, StatusBadge } from "../../components/ui";
 import { isAlumni, isRoleActive, roleState } from "../../lib/academic";
 
@@ -129,13 +131,9 @@ export function OverviewPage() {
             <h2 id="ask-past-h" className="font-serif text-xl font-semibold text-navy-900">
               Did you serve as an MSAK leader?
             </h2>
-            <p className="mt-1 text-sm text-body">
-              Add positions you held on your campus, in your region or nationally, with the years. A leader confirms them, and you can choose to
-              appear on the public Past leaders page.
-            </p>
           </div>
           <div className="flex flex-none flex-wrap gap-2">
-            <Link to="/app/past-leadership#past-leadership" className="btn btn-primary btn-sm no-underline">
+            <Link to="/app/leadership#past-leadership" className="btn btn-primary btn-sm no-underline">
               Add past leadership
             </Link>
             <button type="button" className="btn btn-ghost btn-sm" onClick={dismissPast}>
@@ -147,9 +145,8 @@ export function OverviewPage() {
       {!profile && !me.isAdmin && <Alert tone="warn">Your profile wasn't found. Please contact an administrator.</Alert>}
       {profile?.verification === "pending" && (
         <Alert tone="info">
-          <strong>Welcome!</strong> A leader at {lookup.institution(profile.institution_id)?.name ?? "your campus"} or in {assoc?.code ?? "your association"} will
-          confirm that you study there. Until then you'll see national announcements; campus and regional ones and the documents open once you're
-          confirmed.
+          <strong>Welcome!</strong> A leader will confirm that you study at {lookup.institution(profile.institution_id)?.name ?? "your campus"}. Until then
+          you'll see national announcements only.
         </Alert>
       )}
       {profile?.verification === "declined" && (
@@ -170,6 +167,9 @@ export function OverviewPage() {
           .
         </Alert>
       )}
+
+      {/* administrators: the portal's figures (moved here from Administration) */}
+      {perms.isAdmin && <AdminDashboardPanel />}
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <div className="flex flex-col gap-6">
@@ -260,8 +260,10 @@ export function OverviewPage() {
             </div>
             <span className="text-[17px] font-semibold leading-snug">{lookup.institution(profile?.institution_id)?.name}</span>
             <span className="text-[13px] text-navy-300">
-              {lookup.countyOfInstitution(profile?.institution_id)?.name} County · Year {profile?.year_of_study} · Completing{" "}
-              {profile?.expected_completion_year}
+              {lookup.countyOfInstitution(profile?.institution_id)?.name} County ·{" "}
+              {alumni
+                ? `Completed ${profile?.expected_completion_year}`
+                : `Year ${profile?.year_of_study} · Completing ${profile?.expected_completion_year}`}
             </span>
             {pendingMine.length > 0 && (
               <span className="flex items-center gap-2 rounded-md bg-navy-800 px-3 py-2 text-[13px] text-navy-100">
@@ -309,6 +311,9 @@ export function OverviewPage() {
           <InstallPrompt />
         </div>
       </div>
+
+      {/* everyone else: counts and charts about MSAK, their region and campus (administrators have the full figures above) */}
+      {!perms.isAdmin && <MemberStatsPanel />}
     </div>
   );
 }
