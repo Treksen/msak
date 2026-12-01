@@ -49,7 +49,24 @@ const ENTITIES: [string, string][] = [
   ["institutions", "Institutions"],
   ["admins", "Administrators"],
 ];
-const entityName = (e: string) => ENTITIES.find(([k]) => k === e)?.[1].replace(/s$/, "").toLowerCase() ?? e;
+/** One record of each kind, as it reads in a sentence ("removed church …"). */
+const SINGULAR: Record<string, string> = {
+  announcements: "announcement",
+  leader_roles: "leader role",
+  past_roles: "past leadership",
+  churches: "church",
+  church_reports: "church report",
+  profiles: "member account",
+  documents: "document",
+  home_banners: "homepage banner",
+  institutions: "institution",
+  counties: "county",
+  associations: "association",
+  admins: "administrator",
+  feedback: "feedback",
+  site_settings: "setting",
+};
+const entityName = (e: string) => SINGULAR[e] ?? e.replace(/_/g, " ");
 const verb = (a: AuditEntry["action"]) => (a === "insert" ? "added" : a === "delete" ? "removed" : "changed");
 
 const when = (iso: string) =>
