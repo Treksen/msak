@@ -7,7 +7,7 @@ import { api, errorMessage } from "../../lib/api";
 import { useMe } from "../../lib/auth";
 import { usePortal } from "../../lib/portal";
 import { downloadCsv, formatDate, levelLabel, timeAgo } from "../../lib/format";
-import type { MemberRow } from "../../lib/types";
+import type { MemberRow, LeaderLevel } from "../../lib/types";
 import { Alert, EmptyState, Modal, PageHeader, Spinner, TextInput } from "../../components/ui";
 import { checkEmail } from "../../lib/emailCheck";
 import { pastRoleText } from "../../components/PastLeadership";
@@ -23,6 +23,7 @@ export function MembersPage() {
   const [q, setQ] = useState("");
   const [assoc, setAssoc] = useState<number | "all">("all");
   const [status, setStatus] = useState<"all" | "students" | "alumni" | "waiting" | "declined">("all");
+  const [role, setRole] = useState<"all" | "leaders" | LeaderLevel | "past" | "members" | "admins">("all");
 
   const load = useCallback(() => {
     api
@@ -50,9 +51,18 @@ export function MembersPage() {
       if (status === "waiting" && m.verification !== "pending") return false;
       if (status === "alumni" && !isAlumni(m)) return false;
       if (status === "students" && isAlumni(m)) return false;
+      if (role !== "all") {
+        const current = m.roles.filter((r) => isRoleActive(r));
+        if (role === "leaders" && current.length === 0) return false;
+        if ((role === "national" || role === "regional" || role === "institutional") && !current.some((r) => r.level === role)) return false;
+        if (role === "past" && !((m.pastRoles?.length ?? 0) > 0 || m.roles.some((r) => r.status === "revoked" || (r.status === "approved" && !isRoleActive(r)))))
+          return false;
+        if (role === "members" && current.length > 0) return false;
+        if (role === "admins" && !m.isAdmin) return false;
+      }
       return matches(m, term);
     });
-  }, [rows, q, assoc, status, lookup, year]);
+  }, [rows, q, assoc, status, role, lookup, year]);
 
   /** Campus leaders of that institution, regional leaders of its association, and admins. */
   const canVerify = (institutionId: number) => {
@@ -185,6 +195,19 @@ export function MembersPage() {
           <option value="waiting">Waiting for confirmation</option>
           <option value="declined">Declined</option>
         </select>
+        <label htmlFor="member-role" className="sr-only">
+          Role
+        </label>
+        <select id="member-role" className="input w-auto" value={role} onChange={(e) => setRole(e.target.value as typeof role)}>
+          <option value="all">All roles</option>
+          <option value="leaders">All current leaders</option>
+          <option value="national">National leaders</option>
+          <option value="regional">Regional leaders</option>
+          <option value="institutional">Campus leaders</option>
+          <option value="past">Past leaders</option>
+          <option value="members">Members (no current role)</option>
+          {perms.isAdmin && <option value="admins">Administrators</option>}
+        </select>
       </div>
 
       {error && <Alert tone="error">{error}</Alert>}
@@ -244,14 +267,33 @@ export function MembersPage() {
                       {isAlumni(m) ? `Alumni · ${m.expected_completion_year}` : `Y${m.year_of_study} · ${m.expected_completion_year}`}
                     </td>
                     <td className="px-4 py-3 text-body">
-                      {m.roles.length === 0
-                        ? "Member"
-                        : m.roles
+                      {m.roles.length === 0 ? (
+                        "Member"
+                      ) : (
+                        <span className="flex flex-col gap-1.5">
+                          {[...m.roles]
+                            .sort((x, y) => Number(isRoleActive(y)) - Number(isRoleActive(x)) || (y.term_year ?? 0) - (x.term_year ?? 0))
                             .map((r) => {
                               const st = roleState(r);
-                              return `${levelLabel[r.level]}${st === "active" ? "" : ` (${st})`}`;
-                            })
-                            .join(", ")}
+                              const on = st === "active" || st === "renewal";
+                              return (
+                                <span key={r.id} className="flex flex-wrap items-center gap-1.5">
+                                  <span className={on ? "" : "text-muted"}>
+                                    {levelLabel[r.level]}
+                                    {st === "active" ? "" : ` (${st})`}
+                                  </span>
+                                  <span
+                                    className={`rounded-full px-2 py-0.5 text-[12px] font-semibold ${
+                                      on ? "bg-gold-100 text-gold-800" : "bg-[#f1eee5] text-muted"
+                                    }`}
+                                  >
+                                    {r.position}
+                                  </span>
+                                </span>
+                              );
+                            })}
+                        </span>
+                      )}
                     </td>
                     {(perms.isAdmin || anyVerifier) && (
                       <td className="px-4 py-3 text-right">
