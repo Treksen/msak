@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Navigate } from "react-router";
-import { ChevronDown, Download } from "lucide-react";
+import { ChevronDown, Download, FileText } from "lucide-react";
 import { api, errorMessage } from "../../lib/api";
 import { useMe } from "../../lib/auth";
 import { usePortal } from "../../lib/portal";
 import { useLive } from "../../lib/live";
 import { formatDay, isAlumni, isRoleActive, kenyaToday } from "../../lib/academic";
 import { levelLabel } from "../../lib/format";
-import { termText } from "../../lib/terms";
+import { termLabel, termText } from "../../lib/terms";
 import { downloadWorkbook, type Sheet } from "../../lib/xlsx";
 import type { LeaderRole, MemberRow } from "../../lib/types";
 import { Alert, PageHeader, Spinner } from "../../components/ui";
@@ -45,6 +45,7 @@ export function ReportsPage() {
   const [rows, setRows] = useState<MemberRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<Set<number>>(new Set());
+  const [pdfBusy, setPdfBusy] = useState(false);
 
   // owner only: other administrators and leaders don't see this page or its menu link
   const allowed = !!me.isOwner;
@@ -167,6 +168,92 @@ export function ReportsPage() {
 
   if (!allowed) return <Navigate to="/app" replace />;
 
+  /** The structured PDF: cover, summary, growth, regions, campus detail, gaps, changeover, directory. No phone numbers. */
+  async function exportPdf() {
+    if (!report) return;
+    setPdfBusy(true);
+    try {
+      const [{ buildLeadershipPdf }, crest] = await Promise.all([
+        import("../../lib/reportPdf"), // loaded only when needed
+        fetch("/icons/icon-192.png")
+          .then((res) => (res.ok ? res.arrayBuffer() : null))
+          .catch(() => null),
+      ]);
+      const where = (l: Leader) =>
+        l.role.level === "national"
+          ? "National"
+          : l.role.level === "regional"
+            ? lookup.association(l.role.association_id)?.code ?? ""
+            : lookup.institution(l.role.institution_id)?.name ?? "";
+      const rank = { national: 0, regional: 1, institutional: 2 } as const;
+      const levelName = { national: "National", regional: "Regional", institutional: "Campus" } as const;
+      const bytes = await buildLeadershipPdf(
+        {
+          made: new Date(),
+          preparedBy: "the MSAK Administrator",
+          totals: report.total,
+          leaders: report.byLevel,
+          campusesWithMembers: report.withMembers,
+          months: report.joins.map((j) => ({ label: monthLabel(j.month), count: j.count })),
+          regions: report.regions.map((g) => ({
+            code: g.code,
+            name: g.name,
+            members: g.members,
+            waiting: g.waiting,
+            students: g.students,
+            alumni: g.alumni,
+            new30: g.new30,
+            campusesWithMembers: g.withMembers,
+            campusesTotal: g.campuses,
+            noLeader: g.list.filter((c) => c.members > 0 && c.leaders.length === 0).length,
+            regionalLeaders: g.regional.map(leaderText),
+            campuses: g.list.map((c) => ({
+              name: c.name,
+              county: c.county,
+              members: c.members,
+              waiting: c.waiting,
+              students: c.students,
+              alumni: c.alumni,
+              leaders: c.leaders.map(leaderText),
+            })),
+          })),
+          noLeader: report.noLeader.map((c) => ({ name: c.name, county: c.county, assoc: c.assoc, members: c.members })),
+          ending: report.ending.map((l) => ({
+            name: l.name,
+            level: levelName[l.role.level],
+            position: l.role.position,
+            where: where(l),
+            ends: formatDay(l.role.term_ends_on),
+            renewal: !!l.role.renewal_requested_at,
+          })),
+          directory: report.leaders
+            .slice()
+            .sort((a, b) => rank[a.role.level] - rank[b.role.level] || a.name.localeCompare(b.name))
+            .map((l) => ({
+              name: l.name,
+              level: levelName[l.role.level],
+              position: l.role.position,
+              where: where(l),
+              term: l.role.term_year != null ? termLabel(l.role.term_year) : "Not chosen",
+            })),
+        },
+        crest,
+      );
+      const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: "application/pdf" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `MSAK-leadership-report-${kenyaToday()}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+    } catch (e) {
+      setError(`The PDF couldn't be made: ${errorMessage(e)}`);
+    } finally {
+      setPdfBusy(false);
+    }
+  }
+
   function exportExcel() {
     if (!report) return;
     const made = new Date();
@@ -281,9 +368,7 @@ export function ReportsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader eyebrow="Owner only" title="Leadership reports">
-        Members and leaders across all regions and campuses. Updates live as people join and roles are approved. Only you can see this page.
-      </PageHeader>
+      <PageHeader eyebrow="Owner only" title="Leadership reports" />
 
       {error ? (
         <Alert tone="error">{error}</Alert>
@@ -291,12 +376,17 @@ export function ReportsPage() {
         <Spinner />
       ) : (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm text-muted">Leaders count only if approved and within their term. Declined sign-ups are left out.</p>
-            <button type="button" className="btn btn-primary" onClick={exportExcel}>
-              <Download className="size-4" aria-hidden="true" />
-              Download Excel
-            </button>
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            <span className="flex flex-wrap gap-2">
+              <button type="button" className="btn btn-primary" onClick={() => void exportPdf()} disabled={pdfBusy}>
+                <FileText className="size-4" aria-hidden="true" />
+                {pdfBusy ? "Making PDF…" : "Download PDF"}
+              </button>
+              <button type="button" className="btn btn-outline" onClick={exportExcel}>
+                <Download className="size-4" aria-hidden="true" />
+                Download Excel
+              </button>
+            </span>
           </div>
 
           <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
