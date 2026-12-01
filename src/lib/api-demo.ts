@@ -248,6 +248,7 @@ function load(): State {
 type DemoDevice = {
   id: number; user_id: string; device_id: string; user_agent: string | null; ip: string | null;
   city: string | null; country: string | null; first_seen: string; last_seen: string; signed_out_at: string | null;
+  revoked_at?: string | null;
 };
 
 /** Same rules as the database trigger: an approved role's end date and served years follow its term. */
@@ -804,7 +805,7 @@ export function createDemoApi(): Api {
       if (signedOut) {
         if (d) Object.assign(d, { signed_out_at: now, last_seen: now });
       } else if (d) {
-        Object.assign(d, { last_seen: now, signed_out_at: null, city: city ?? d.city, country: country ?? d.country, user_agent: navigator.userAgent });
+        Object.assign(d, { last_seen: now, signed_out_at: null, revoked_at: null, city: city ?? d.city, country: country ?? d.country, user_agent: navigator.userAgent });
       } else {
         list.push({ id: list.length + 1, user_id: u, device_id: deviceId, user_agent: navigator.userAgent, ip: "127.0.0.1 (demo)", city, country, first_seen: now, last_seen: now, signed_out_at: null });
       }
@@ -821,9 +822,54 @@ export function createDemoApi(): Api {
             id: d.id, user_id: d.user_id, full_name: p?.full_name ?? null, photo_path: p?.photo_path ?? null,
             email: null, is_admin: isAdmin(d.user_id), user_agent: d.user_agent, ip: d.ip, city: d.city, country: d.country,
             first_seen: d.first_seen, last_seen: d.last_seen, signed_out_at: d.signed_out_at,
+            device_id: d.device_id, revoked_at: d.revoked_at ?? null,
           };
         })
         .sort((a, b) => b.last_seen.localeCompare(a.last_seen));
+    },
+
+    async adminBackup() {
+      requireAdmin();
+      const flat = (rows: object[]) =>
+        rows.map((r) =>
+          Object.fromEntries(
+            Object.entries(r).map(([k, v]) => [k, v === null || ["string", "number", "boolean"].includes(typeof v) ? v : JSON.stringify(v)]),
+          ) as Record<string, string | number | boolean | null>,
+        );
+      return {
+        generated_at: new Date().toISOString(),
+        sheets: [
+          { name: "Members", rows: flat(s.profiles) },
+          { name: "Leader roles", rows: flat(s.roles) },
+          { name: "Past leadership", rows: flat(s.pastRoles ?? []) },
+          { name: "Churches", rows: flat(s.churches) },
+          { name: "Announcements", rows: flat(s.announcements) },
+          { name: "Feedback", rows: flat(s.feedback) },
+          { name: "Home banners", rows: flat(s.banners) },
+        ],
+      };
+    },
+
+    async signOutDevice(id, all = false) {
+      requireAdmin();
+      const list = (s as unknown as { devices?: DemoDevice[] }).devices ?? [];
+      const target = list.find((d) => d.id === id);
+      if (!target) throw new Error("That device is no longer on the list. Reload the page.");
+      const now = new Date().toISOString();
+      let n = 0;
+      for (const d of list) {
+        if ((d.id === id || (all && d.user_id === target.user_id)) && !d.revoked_at && !d.signed_out_at) {
+          Object.assign(d, { revoked_at: now, signed_out_at: now });
+          n++;
+        }
+      }
+      save();
+      return n;
+    },
+
+    async deviceSignedOut(deviceId) {
+      const list = (s as unknown as { devices?: DemoDevice[] }).devices ?? [];
+      return list.some((d) => d.user_id === me() && d.device_id === deviceId && !!d.revoked_at);
     },
 
     async institutionMembers() {

@@ -64,7 +64,51 @@ export function LeadersPage() {
   useLive(["leader_roles", "past_roles", "profiles", "site_settings"], load);
 
   const [openPeople, setOpenPeople] = useState<Set<string>>(new Set());
+  // bulk approve: tick several waiting requests and approve them together
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [bulkBusy, setBulkBusy] = useState<string | null>(null);
   if (!perms.canReviewLeaders) return <Navigate to="/app" replace />;
+
+  /** A waiting request that can go in a bulk approval: not your own, and its term is known. */
+  const bulkable = (r: LeaderRoleWithPerson) =>
+    r.user_id !== me.userId &&
+    (roleState(r) === "renewal" || (roleState(r) === "pending" && (approveTerm[r.id] ?? r.term_year) != null));
+  const togglePick = (id: string) =>
+    setPicked((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  async function approvePicked(list: LeaderRoleWithPerson[]) {
+    if (list.length === 0) return;
+    const people = new Set(list.map((r) => r.user_id)).size;
+    if (!confirm(`Approve ${list.length} ${list.length === 1 ? "request" : "requests"} (${people} ${people === 1 ? "person" : "people"})?`)) return;
+    const note = prompt("Optional note for all of them (how you verified):");
+    if (note === null) return;
+    setError(null);
+    const failed: string[] = [];
+    let done = 0;
+    for (const r of list) {
+      setBulkBusy(`Approving ${done + 1} of ${list.length}…`);
+      try {
+        await api.reviewLeaderRole(
+          r.id,
+          true,
+          note.trim() || undefined,
+          roleState(r) === "pending" ? (approveTerm[r.id] ?? r.term_year ?? undefined) : undefined,
+        );
+      } catch (e) {
+        failed.push(`${r.person?.full_name ?? "Member"} (${r.position}): ${errorMessage(e)}`);
+      }
+      done++;
+    }
+    setBulkBusy(null);
+    setPicked(new Set());
+    if (failed.length) setError(`Some couldn't be approved — ${failed.join("; ")}`);
+    load();
+  }
 
   async function act(id: string, fn: () => Promise<void>) {
     setBusyId(id);
@@ -191,6 +235,42 @@ export function LeadersPage() {
         </div>
       )}
 
+      {tab === "waiting" &&
+        (() => {
+          const eligible = shown.filter(bulkable);
+          if (eligible.length < 2) return null;
+          const chosen = eligible.filter((r) => picked.has(r.id));
+          const notReady = shown.filter((r) => r.user_id !== me.userId && !bulkable(r)).length;
+          return (
+            <div className="mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-gold-500 bg-gold-50 px-4 py-3 text-sm">
+              <label className="flex items-center gap-2 font-semibold text-navy-900">
+                <input
+                  type="checkbox"
+                  className="size-4 accent-navy-900"
+                  checked={chosen.length === eligible.length}
+                  ref={(el) => {
+                    if (el) el.indeterminate = chosen.length > 0 && chosen.length < eligible.length;
+                  }}
+                  onChange={(e) => setPicked(e.target.checked ? new Set(eligible.map((r) => r.id)) : new Set())}
+                />
+                Select all
+              </label>
+              <span className="text-muted">
+                {chosen.length} of {eligible.length} selected
+                {notReady > 0 && ` · ${notReady} without a term (pick it first)`}
+              </span>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm ml-auto"
+                disabled={chosen.length === 0 || bulkBusy !== null}
+                onClick={() => void approvePicked(chosen)}
+              >
+                {bulkBusy ?? `Approve selected (${chosen.length})`}
+              </button>
+            </div>
+          );
+        })()}
+
       {rows === null ? (
         <Spinner />
       ) : shown.length === 0 ? (
@@ -204,6 +284,15 @@ export function LeadersPage() {
               <div key={r.id} className={`flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between ${first ? "" : "border-t border-line pt-3"}`}>
                 <div className="min-w-0">
                 <p className="text-sm text-body">
+                  {tab === "waiting" && bulkable(r) && (
+                    <input
+                      type="checkbox"
+                      className="mr-2 size-4 align-[-3px] accent-navy-900"
+                      checked={picked.has(r.id)}
+                      onChange={() => togglePick(r.id)}
+                      aria-label={`Select ${r.person?.full_name ?? "this request"} — ${r.position}`}
+                    />
+                  )}
                   <strong>{levelLabel[r.level]}</strong> · {r.position} ·{" "}
                   {r.level === "institutional"
                     ? lookup.institution(r.institution_id)?.name

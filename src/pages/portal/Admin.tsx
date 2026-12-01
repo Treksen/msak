@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useLive } from "../../lib/live";
 import { Link, Navigate } from "react-router";
-import { BadgeCheck, Building2, FileText, MapPin, Megaphone, Pencil, Plus, ScrollText, Star, Trash2, Users } from "lucide-react";
+import { BadgeCheck, ChartColumn, Building2, DatabaseBackup, FileText, MapPin, Megaphone, Pencil, Plus, ScrollText, Star, Trash2, Users } from "lucide-react";
+import { downloadWorkbook, type Sheet } from "../../lib/xlsx";
 import { api, errorMessage } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { usePortal } from "../../lib/portal";
@@ -36,6 +37,9 @@ export function AdminPage() {
     { to: "/app/churches", icon: MapPin, title: "Churches", text: "Edit any church, confirm suggestions anywhere." },
     { to: "/app/documents", icon: FileText, title: "Documents", text: "Upload the constitution, guidelines and forms." },
     ...(me?.isOwner
+      ? [{ to: "/app/reports", icon: ChartColumn, title: "Leadership reports", text: "Members and leaders per region and campus, gaps, growth. Download as Excel." }]
+      : []),
+    ...(me?.isOwner
       ? [{ to: "/app/admin/activity", icon: ScrollText, title: "Activity & error logs", text: "Who changed what, and errors on people's devices." }]
       : []),
     { to: "/app/admin/directory", icon: Building2, title: "Directory", text: "Edit, move or delete associations, counties and institutions." },
@@ -61,6 +65,8 @@ export function AdminPage() {
           </li>
         ))}
       </ul>
+
+      <BackupCard isOwner={!!me?.isOwner} />
 
       <BannerManager />
 
@@ -392,5 +398,62 @@ function BannerForm({ banner, onDone }: { banner: HomeBanner | null; onDone: () 
         </button>
       </div>
     </form>
+  );
+}
+
+/** One click: everything in the portal as one Excel workbook. */
+function BackupCard({ isOwner }: { isOwner: boolean }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+
+  async function download() {
+    setBusy(true);
+    setError(null);
+    setDone(null);
+    try {
+      const data = await api.adminBackup();
+      const sheets = data.sheets.filter((x): x is NonNullable<typeof x> => !!x);
+      const made = new Date(data.generated_at);
+      const about: Sheet = {
+        name: "About this backup",
+        columns: ["Sheet", "Records"],
+        note: `MSAK portal backup made ${made.toLocaleString("en-KE")}. Uploaded files (documents, photos) stay in Supabase Storage; their names are listed here.`,
+        rows: sheets.map((x) => ({ Sheet: x.name, Records: x.rows.length })),
+      };
+      const stamp = made.toISOString().slice(0, 16).replace("T", "_").replace(":", "-");
+      downloadWorkbook(`MSAK-backup-${stamp}.xlsx`, [about, ...sheets]);
+      const total = sheets.reduce((n, x) => n + x.rows.length, 0);
+      setDone(`Downloaded: ${sheets.length} sheets, ${total.toLocaleString()} records. Keep it somewhere safe — it has members' phone numbers and emails.`);
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section aria-labelledby="backup-h" className="card flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+      <div className="min-w-0">
+        <h2 id="backup-h" className="flex items-center gap-2 font-serif text-xl font-semibold text-navy-900">
+          <DatabaseBackup className="size-5 text-gold-700" aria-hidden="true" />
+          Backup
+        </h2>
+        <p className="mt-1 text-sm text-body">
+          Everything in the portal as one Excel workbook: members, leaders, past leadership, churches, announcements, documents list,
+          feedback, banners, the directory{isOwner ? " and the activity and error logs" : ""}. A good habit: once a month.
+        </p>
+        {done && <p className="mt-2 text-sm font-semibold text-green-800">{done}</p>}
+        {error && (
+          <div className="mt-2">
+            <Alert tone="error">{error}</Alert>
+          </div>
+        )}
+      </div>
+      <button type="button" className="btn btn-primary flex-none" disabled={busy} onClick={() => void download()}>
+        <DatabaseBackup className="size-4" aria-hidden="true" />
+        {busy ? "Preparing…" : "Download backup"}
+      </button>
+    </section>
   );
 }

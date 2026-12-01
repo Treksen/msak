@@ -48,6 +48,43 @@ export async function noteDevice(userId: string) {
   }
 }
 
+/**
+ * Signed out remotely: the owner can end a sign-in from "Signed-in devices". This checks now, every minute
+ * while the app is open, and whenever it's brought back to the front; when it happens, onSignedOut runs once.
+ * Returns a function that stops checking.
+ */
+export function watchRemoteSignOut(onSignedOut: () => void): () => void {
+  const id = deviceId();
+  if (!id) return () => undefined;
+  let done = false;
+  let busy = false;
+  const check = async () => {
+    if (done || busy || document.visibilityState === "hidden" || navigator.onLine === false) return;
+    busy = true;
+    try {
+      if (await api.deviceSignedOut(id)) {
+        done = true;
+        onSignedOut();
+      }
+    } catch {
+      /* try again later */
+    } finally {
+      busy = false;
+    }
+  };
+  void check();
+  const timer = setInterval(check, 60_000);
+  const onVisible = () => document.visibilityState === "visible" && void check();
+  document.addEventListener("visibilitychange", onVisible);
+  window.addEventListener("focus", onVisible);
+  return () => {
+    done = true;
+    clearInterval(timer);
+    document.removeEventListener("visibilitychange", onVisible);
+    window.removeEventListener("focus", onVisible);
+  };
+}
+
 /** Plain-language device name from a browser's user-agent text, e.g. "Chrome on Android phone". */
 export function describeDevice(ua: string | null | undefined): { label: string; kind: "phone" | "tablet" | "computer" } {
   const s = ua ?? "";

@@ -89,6 +89,39 @@ export function MembersPage() {
     }
   }
 
+  // bulk confirm: tick several waiting members, confirm them in one go
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [bulkBusy, setBulkBusy] = useState<string | null>(null);
+  const pickedWaiting = waiting.filter((m) => picked.has(m.id));
+  const togglePick = (id: string) =>
+    setPicked((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  async function confirmPicked() {
+    const list = pickedWaiting;
+    if (list.length === 0) return;
+    if (!confirm(`Confirm ${list.length} ${list.length === 1 ? "member" : "members"} as students at their campus?`)) return;
+    setError(null);
+    const failed: string[] = [];
+    let done = 0;
+    for (const m of list) {
+      setBulkBusy(`Confirming ${done + 1} of ${list.length}…`);
+      try {
+        await api.reviewMember(m.id, true);
+      } catch (e) {
+        failed.push(`${m.full_name}: ${errorMessage(e)}`);
+      }
+      done++;
+    }
+    setBulkBusy(null);
+    setPicked(new Set());
+    if (failed.length) setError(`Some couldn't be confirmed — ${failed.join("; ")}`);
+    load();
+  }
+
   async function review(m: MemberRow, approve: boolean, note?: string) {
     setError(null);
     try {
@@ -154,9 +187,42 @@ export function MembersPage() {
           <p className="mt-1 text-sm text-body">
             New members see national announcements only until you confirm they really study at their campus. Not sure? Call them first.
           </p>
+          {waiting.length > 1 && (
+            <div className="mt-3 flex flex-wrap items-center gap-3 rounded-md bg-white/70 px-3 py-2 text-sm">
+              <label className="flex items-center gap-2 font-semibold text-navy-900">
+                <input
+                  type="checkbox"
+                  className="size-4 accent-navy-900"
+                  checked={pickedWaiting.length === waiting.length}
+                  ref={(el) => {
+                    if (el) el.indeterminate = pickedWaiting.length > 0 && pickedWaiting.length < waiting.length;
+                  }}
+                  onChange={(e) => setPicked(e.target.checked ? new Set(waiting.map((m) => m.id)) : new Set())}
+                />
+                Select all
+              </label>
+              <span className="text-muted">{pickedWaiting.length} selected</span>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm ml-auto"
+                disabled={pickedWaiting.length === 0 || bulkBusy !== null}
+                onClick={() => void confirmPicked()}
+              >
+                <Check className="size-4" aria-hidden="true" />
+                {bulkBusy ?? `Confirm selected (${pickedWaiting.length})`}
+              </button>
+            </div>
+          )}
           <ul className="mt-3 flex flex-col gap-2">
             {waiting.map((m) => (
-              <PendingMember key={m.id} m={m} place={lookup.placeLabel(m.institution_id)} onReview={(ok, note) => review(m, ok, note)} />
+              <PendingMember
+                key={m.id}
+                m={m}
+                place={lookup.placeLabel(m.institution_id)}
+                onReview={(ok, note) => review(m, ok, note)}
+                picked={waiting.length > 1 ? picked.has(m.id) : undefined}
+                onPick={() => togglePick(m.id)}
+              />
             ))}
           </ul>
         </section>
@@ -375,7 +441,20 @@ export function MembersPage() {
 }
 
 /** One new member waiting: Confirm, or decline with a short reason. */
-function PendingMember({ m, place, onReview }: { m: MemberRow; place: string; onReview: (ok: boolean, note?: string) => Promise<void> }) {
+function PendingMember({
+  m,
+  place,
+  onReview,
+  picked,
+  onPick,
+}: {
+  m: MemberRow;
+  place: string;
+  onReview: (ok: boolean, note?: string) => Promise<void>;
+  /** undefined: no tick box (only one waiting) */
+  picked?: boolean;
+  onPick: () => void;
+}) {
   const [declining, setDeclining] = useState(false);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -389,6 +468,15 @@ function PendingMember({ m, place, onReview }: { m: MemberRow; place: string; on
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
           <p className="flex items-center gap-2 font-semibold text-navy-900">
+            {picked !== undefined && (
+              <input
+                type="checkbox"
+                className="size-4 flex-none accent-navy-900"
+                checked={picked}
+                onChange={onPick}
+                aria-label={`Select ${m.full_name}`}
+              />
+            )}
             <Avatar name={m.full_name} path={m.photo_path} size={32} />
             {m.full_name}
           </p>

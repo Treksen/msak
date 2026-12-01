@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Api } from "./api";
 import { isBannerLive } from "./banners";
 import type {
+  BackupData,
   Announcement,
   Church,
   ChurchReport,
@@ -347,6 +348,19 @@ export function createSupabaseApi(sb: SupabaseClient): Api {
 
     async adminDevices() {
       return (check(await sb.rpc("admin_devices")) ?? []) as DeviceRow[];
+    },
+
+    async adminBackup() {
+      return check(await sb.rpc("admin_backup")) as BackupData;
+    },
+
+    async signOutDevice(id, all = false) {
+      return Number(check(await sb.rpc("admin_sign_out_device", { p_id: id, p_all: all })) ?? 0);
+    },
+
+    async deviceSignedOut(deviceId) {
+      const res = await sb.rpc("device_signed_out", { p_device_id: deviceId });
+      return !res.error && res.data === true; // on any error, keep the person signed in
     },
 
     async institutionMembers() {

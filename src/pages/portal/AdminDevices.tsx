@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { Navigate } from "react-router";
-import { Laptop, MapPin, Search, ShieldCheck, Smartphone, Tablet } from "lucide-react";
+import { Laptop, LogOut, MapPin, Search, ShieldCheck, Smartphone, Tablet } from "lucide-react";
 import { api, errorMessage } from "../../lib/api";
 import { useMe } from "../../lib/auth";
-import { describeDevice } from "../../lib/device";
+import { describeDevice, deviceId } from "../../lib/device";
 import { formatDate, timeAgo } from "../../lib/format";
 import type { DeviceRow } from "../../lib/types";
 import { Avatar } from "../../components/Avatar";
@@ -27,15 +27,49 @@ export function AdminDevicesPage() {
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState("");
   const [range, setRange] = useState<Range>("week");
+  const [busyId, setBusyId] = useState<number | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const thisDevice = deviceId();
 
-  useEffect(() => {
-    document.title = "Signed-in devices — MSAK";
-    if (!me.isOwner) return;
+  const load = () =>
     api
       .adminDevices()
       .then(setRows)
       .catch((e) => setError(errorMessage(e)));
+  useEffect(() => {
+    document.title = "Signed-in devices — MSAK";
+    if (!me.isOwner) return;
+    void load();
   }, [me.isOwner]);
+
+  // how many devices each person is still signed in on
+  const activeCount = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const r of rows ?? []) if (!r.signed_out_at) m.set(r.user_id, (m.get(r.user_id) ?? 0) + 1);
+    return m;
+  }, [rows]);
+
+  async function signOut(r: DeviceRow, all: boolean) {
+    const who = r.full_name ?? r.email ?? "this person";
+    const question = all
+      ? `Sign ${who} out of ALL their devices? They'll need to log in again on each one.`
+      : `Sign ${who} out of ${describeDevice(r.user_agent).label}? They'll need to log in again on it.`;
+    if (!confirm(question)) return;
+    setBusyId(r.id);
+    setNotice(null);
+    try {
+      const n = await api.signOutDevice(r.id, all);
+      setNotice(
+        `${who} ${n === 1 ? "was signed out of 1 device" : `was signed out of ${n} devices`}. ` +
+          "An open app leaves the portal within about a minute (or as soon as it's opened).",
+      );
+      await load();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusyId(null);
+    }
+  }
 
   const shown = useMemo(() => {
     const t = q.trim().toLowerCase();
@@ -71,6 +105,7 @@ export function AdminDevicesPage() {
         the person is.
       </Alert>
 
+      {notice && <Alert tone="success">{notice}</Alert>}
       {error ? (
         <Alert tone="error">{error}</Alert>
       ) : rows === null ? (
@@ -136,6 +171,8 @@ export function AdminDevicesPage() {
                 const dev = describeDevice(r.user_agent);
                 const Icon = dev.kind === "phone" ? Smartphone : dev.kind === "tablet" ? Tablet : Laptop;
                 const town = [r.city, countryName(r.country)].filter(Boolean).join(", ");
+                const mine = r.user_id === me.userId && r.device_id === thisDevice;
+                const others = activeCount.get(r.user_id) ?? 0;
                 return (
                   <li key={r.id} className="card flex flex-col gap-3 p-4">
                     <div className="flex items-center gap-3">
@@ -147,8 +184,12 @@ export function AdminDevicesPage() {
                         </p>
                         {r.email && <p className="truncate text-[13px] text-muted">{r.email}</p>}
                       </div>
-                      {r.signed_out_at ? (
+                      {r.revoked_at && r.signed_out_at ? (
+                        <span className="badge badge-muted">Signed out by you</span>
+                      ) : r.signed_out_at ? (
                         <span className="badge badge-muted">Signed out</span>
+                      ) : mine ? (
+                        <span className="badge badge-ok">This device</span>
                       ) : (
                         <span className="badge badge-ok">Signed in</span>
                       )}
@@ -171,6 +212,29 @@ export function AdminDevicesPage() {
                         {r.ip && <span className="ml-1 font-mono text-[12px]">· {r.ip}</span>}
                       </p>
                     </div>
+                    {!r.signed_out_at && !mine && (
+                      <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
+                        <button
+                          type="button"
+                          className="btn btn-outline btn-sm"
+                          disabled={busyId !== null}
+                          onClick={() => void signOut(r, false)}
+                        >
+                          <LogOut className="size-4" aria-hidden="true" />
+                          {busyId === r.id ? "Signing out…" : "Sign out this device"}
+                        </button>
+                        {others > 1 && (
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm text-red-700"
+                            disabled={busyId !== null}
+                            onClick={() => void signOut(r, true)}
+                          >
+                            Sign out all {others} devices
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </li>
                 );
               })}

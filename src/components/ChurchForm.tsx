@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Camera, ClipboardPaste, Crosshair, Trash2, X } from "lucide-react";
 import type { Church, ChurchInput, ChurchStatus } from "../lib/types";
 import type { Lookup } from "../lib/directory";
@@ -39,6 +39,14 @@ export function ChurchForm({ lookup, manageable, defaultAssociationId, church, o
   const [pasteMsg, setPasteMsg] = useState<string | null>(null);
   const [photoUrl, setPhotoUrl] = useState<string | null>(church?.photo_url ?? null);
   const [uploading, setUploading] = useState(false);
+  // churches already on the map, to stop the same church being pinned twice (the database refuses it too)
+  const [others, setOthers] = useState<Church[]>([]);
+  useEffect(() => {
+    api.listChurches().then(setOthers, () => undefined);
+  }, []);
+  // only when adding, or when the pin has moved (an old double can still have its phone, times… edited)
+  const pinMoved = !church || !pin || pin.lat.toFixed(6) !== church.lat.toFixed(6) || pin.lng.toFixed(6) !== church.lng.toFixed(6);
+  const clash = useMemo(() => (pin && pinMoved ? pinClash(pin, others, church?.id) : null), [pin, pinMoved, others, church?.id]);
 
   function placePasted() {
     const r = parsePosition(pasted);
@@ -91,6 +99,10 @@ export function ChurchForm({ lookup, manageable, defaultAssociationId, church, o
     };
     if (!pin) {
       setError("Place the pin: tap “Use my location” at the church, or tap the map.");
+      return;
+    }
+    if (clash) {
+      setError(clashText(clash));
       return;
     }
     const input: ChurchInput = {
@@ -196,6 +208,7 @@ export function ChurchForm({ lookup, manageable, defaultAssociationId, church, o
           {pin ? `Pin: ${pin.lat.toFixed(5)}, ${pin.lng.toFixed(5)}` : "No pin yet."}
           {accuracy != null && ` · accurate to about ${Math.round(accuracy)} m`}
         </p>
+        {clash && <Alert tone="error">{clashText(clash)}</Alert>}
         {isManager && (
           <label className="flex items-start gap-3 rounded-md border border-line bg-paper p-3 text-sm">
             <input type="checkbox" className="mt-0.5 size-5 accent-[#0B1F4D]" checked={verified} onChange={(e) => setVerified(e.target.checked)} />
@@ -329,4 +342,31 @@ export function ChurchForm({ lookup, manageable, defaultAssociationId, church, o
       </div>
     </form>
   );
+}
+
+/** Two church pins closer than this are treated as the same church (same number as in the database). */
+const MIN_GAP_M = 100;
+
+function distanceM(a: LatLng, b: LatLng): number {
+  const r = (d: number) => (d * Math.PI) / 180;
+  const h =
+    Math.sin(r(b.lat - a.lat) / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(r(b.lng - a.lng) / 2) ** 2;
+  return 6371000 * 2 * Math.asin(Math.sqrt(h));
+}
+
+type Clash = { church: Church; metres: number };
+
+function pinClash(pin: LatLng, churches: Church[], selfId?: string): Clash | null {
+  let best: Clash | null = null;
+  for (const c of churches) {
+    if (c.id === selfId || c.status === "rejected") continue;
+    const metres = distanceM(pin, { lat: c.lat, lng: c.lng });
+    if (metres < MIN_GAP_M && (!best || metres < best.metres)) best = { church: c, metres };
+  }
+  return best;
+}
+
+function clashText({ church, metres }: Clash): string {
+  const where = metres < 5 ? "at this exact spot" : `only ${Math.round(metres)} m from this pin`;
+  return `${church.name} (${church.fellowship}) is already on the map ${where}. Each church has one pin, and two pins can't be closer than ${MIN_GAP_M} m. If this is the same church, open ${church.name} and edit it instead.`;
 }

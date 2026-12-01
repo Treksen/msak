@@ -78,6 +78,11 @@ export function LoginPage() {
           <Alert tone="success">Your email is confirmed. Log in to open your portal.</Alert>
         </div>
       )}
+      {params.get("signedout") === "remote" && (
+        <div className="mb-5">
+          <Alert tone="info">You were signed out of this device by the MSAK administrator. Log in again to continue.</Alert>
+        </div>
+      )}
       <form onSubmit={submit} className="flex flex-col gap-4">
         <TextInput label="Email" name="email" type="email" autoComplete="email" required />
         <TextInput label="Password" name="password" type="password" autoComplete="current-password" required />

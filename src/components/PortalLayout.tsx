@@ -2,7 +2,7 @@ import { useEffect, useState, type ComponentType } from "react";
 import { useLive } from "../lib/live";
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate, useNavigation } from "react-router";
 import { NavProgress } from "./PageLoading";
-import { Activity, AlertTriangle, MonitorSmartphone, Award, BadgeCheck, Building2, FileText, History, Home, LogOut, MapPin, Megaphone, Menu, MessageSquare, Settings, SlidersHorizontal, User, Users, UsersRound, X } from "lucide-react";
+import { Activity, AlertTriangle, ChartColumn, MonitorSmartphone, Award, BadgeCheck, Building2, FileText, History, Home, LogOut, MapPin, Megaphone, Menu, MessageSquare, Settings, SlidersHorizontal, User, Users, UsersRound, X } from "lucide-react";
 import { useAuth, permissions } from "../lib/auth";
 import { api } from "../lib/api";
 import { makeLookup } from "../lib/directory";
@@ -88,6 +88,7 @@ export function PortalLayout() {
       ? [
           { to: "/app/admin", label: "Administration", icon: Settings, end: true },
           { to: "/app/admin/directory", label: "Directory", icon: Building2 },
+          ...(me.isOwner ? [{ to: "/app/reports", label: "Leadership reports", icon: ChartColumn }] : []),
           ...(me.isOwner ? [{ to: "/app/admin/devices", label: "Signed-in devices", icon: MonitorSmartphone }] : []),
           ...(me.isOwner
             ? [

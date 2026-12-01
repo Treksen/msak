@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type Context, type ReactNode } from "react";
 import { useLive } from "./live";
 import { api } from "./api";
-import { noteDevice } from "./device";
+import { noteDevice, watchRemoteSignOut } from "./device";
 import type { Audience, Directory, LeaderLevel, LeaderRole, Me } from "./types";
 import { isRoleActive } from "./academic";
 
@@ -47,6 +47,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void reloadDirectory();
     return api.onAuthChange(() => void refresh());
   }, [refresh, reloadDirectory]);
+  // the owner signed this device out from "Signed-in devices": leave the portal
+  const signedInAs = me ? me.userId : null;
+  useEffect(() => {
+    if (!signedInAs) return;
+    return watchRemoteSignOut(() => {
+      void api
+        .signOut()
+        .catch(() => undefined)
+        .finally(() => window.location.replace("/login?signedout=remote"));
+    });
+  }, [signedInAs]);
   // a role approved or a membership confirmed shows up straight away (menus, permissions)
   useLive(["leader_roles", "profiles"], refresh);
 

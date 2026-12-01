@@ -17,6 +17,7 @@ import type {
   DocumentItem,
   CampusMember,
   DeviceRow,
+  BackupData,
   YearLeader,
   FeedbackItem,
   HomeBanner,
@@ -99,6 +100,12 @@ export interface Api {
   recordDevice(deviceId: string, city: string | null, country: string | null, signedOut?: boolean): Promise<void>;
   /** Admin: every signed-in device, most recently active first. */
   adminDevices(): Promise<DeviceRow[]>;
+  /** Admin: everything in the portal, for the one-click backup. */
+  adminBackup(): Promise<BackupData>;
+  /** Owner: sign a device out remotely (all = every device of that person). Returns how many were signed out. */
+  signOutDevice(id: number, all?: boolean): Promise<number>;
+  /** Has the owner signed this device out? (checked regularly by the app) */
+  deviceSignedOut(deviceId: string): Promise<boolean>;
 
   /** Members in your scope. Administrators can ask for login emails too. */
   listMembers(opts?: { emails?: boolean }): Promise<MemberRow[]>;

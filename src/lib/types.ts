@@ -111,6 +111,12 @@ export type YearLeader = {
 };
 
 /** One signed-in device, for the admin page. */
+/** One-click backup: every record, one sheet per kind (the owner also gets the logs). */
+export type BackupData = {
+  generated_at: string;
+  sheets: ({ name: string; rows: Record<string, string | number | boolean | null>[] } | null)[];
+};
+
 export type DeviceRow = {
   id: number;
   user_id: string;
@@ -125,6 +131,10 @@ export type DeviceRow = {
   first_seen: string;
   last_seen: string;
   signed_out_at: string | null;
+  /** this browser's random id (to mark "this device") */
+  device_id: string;
+  /** set when the owner signed this device out */
+  revoked_at: string | null;
 };
 
 /** A fellow member as shown on the campus directory — no contact details. */
