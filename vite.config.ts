@@ -73,7 +73,7 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
-      registerType: "prompt", // we decide when to switch (see src/lib/appUpdate.ts) so nobody loses a half-filled form
+      registerType: "prompt", // new versions activate at once (skipWaiting below); src/lib/appUpdate.ts decides when to reload
       includeAssets: ["favicon-32.png", "favicon-64.png", "icons/apple-touch-icon.png", "brand/msak-crest-128.webp"],
       manifest: {
         name: "MSAK — Messianic Students Association of Kenya",
@@ -99,11 +99,38 @@ export default defineConfig({
         ],
       },
       workbox: {
-        navigateFallback: "/index.html",
-        navigateFallbackDenylist: [/^\/api\//, /^\/sitemap\.xml$/, /^\/robots\.txt$/],
+        // A new version takes control straight away instead of waiting for every MSAK tab to close.
+        skipWaiting: true,
+        clientsClaim: true,
+        cleanupOutdatedCaches: true,
+        // The page itself (index.html) is NOT stored ahead of time: it's fetched fresh on every visit
+        // (see "pages" below) so a refresh always shows the latest version; the saved copy is only for offline.
+        navigateFallback: null,
         // App files + small images for offline use. Large photos are cached when first viewed (below).
-        globPatterns: ["**/*.{js,css,html,svg,woff2}", "favicon-*.png", "icons/*.png", "brand/*.webp", "photos/*-640.webp"],
+        globPatterns: ["**/*.{js,css,svg,woff2}", "favicon-*.png", "icons/*.png", "brand/*.webp", "photos/*-640.webp"],
         runtimeCaching: [
+          {
+            // Pages: always from the internet when online; the last copy only when offline or very slow
+            urlPattern: ({ request, url }) =>
+              request.mode === "navigate" && !/^\/(api\/|sitemap\.xml$|robots\.txt$)/.test(url.pathname),
+            handler: "NetworkFirst",
+            options: {
+              cacheName: "pages",
+              networkTimeoutSeconds: 4,
+              expiration: { maxEntries: 30, maxAgeSeconds: 60 * 60 * 24 * 30 },
+              cacheableResponse: { statuses: [0, 200] },
+              // Offline and this exact page was never opened: every page is the same app shell, so use any saved one
+              plugins: [
+                {
+                  handlerDidError: async () => {
+                    const cache = await caches.open("pages");
+                    const keys = await cache.keys();
+                    return keys.length ? await cache.match(keys[0]) : undefined;
+                  },
+                },
+              ],
+            },
+          },
           {
             // Site photos (large sizes, old JPEG copies): keep after the first view
             urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith("/photos/"),

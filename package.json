@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.2.0",
   "type": "module",
-  "description": "MSAK \u2014 Messianic Students Association of Kenya. Public site, church map and member portal (PWA).",
+  "description": "MSAK \u2014 Messianic Students Association of Kenya.",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",

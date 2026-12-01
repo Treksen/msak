@@ -3,27 +3,40 @@ import { registerSW } from "virtual:pwa-register";
 
 /**
  * Getting new versions of the site onto phones quickly.
- * - Checks for a new version every minute, and whenever someone comes back to the tab or app.
- * - If the page isn't being looked at (tab hidden / app in the background), it switches straight away.
- * - Otherwise a small "New version ready" bar appears (UpdateBanner); it also switches as soon as the
- *   page is hidden, so nobody loses a half-filled form to a surprise reload.
+ * - Pages are always fetched fresh (see vite.config.ts), so a normal refresh shows the latest version.
+ * - The app checks for a new version every minute and whenever someone returns to the tab or app.
+ * - A new version takes over at once. If the page isn't being looked at, it reloads straight away;
+ *   if someone is using it, a small "New version ready" bar appears (UpdateBanner) and it reloads as soon
+ *   as they leave the page — so nobody loses a half-filled form to a surprise reload.
  */
 let ready = false;
-let apply: ((reload?: boolean) => Promise<void>) | null = null;
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((l) => l());
 
 export function updateNow() {
-  void apply?.(true);
+  window.location.reload();
+}
+
+function markReady() {
+  if (ready) return;
+  ready = true;
+  notify();
+  if (document.visibilityState === "hidden") updateNow();
 }
 
 export function startUpdates() {
-  apply = registerSW({
+  if (!("serviceWorker" in navigator)) return;
+  // was this page already controlled by a service worker? (first visits shouldn't show the bar)
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (hadController) markReady();
+  });
+
+  const apply = registerSW({
     immediate: true,
     onNeedRefresh() {
-      ready = true;
-      notify();
-      if (document.visibilityState === "hidden") updateNow();
+      // an older worker still waiting: switch to the new one now
+      void apply(true);
     },
     onRegisteredSW(_url: string, reg: ServiceWorkerRegistration | undefined) {
       if (!reg) return;
