@@ -89,8 +89,12 @@ export function PortalLayout() {
           { to: "/app/admin", label: "Administration", icon: Settings, end: true },
           { to: "/app/admin/directory", label: "Directory", icon: Building2 },
           ...(me.isOwner ? [{ to: "/app/admin/devices", label: "Signed-in devices", icon: MonitorSmartphone }] : []),
-          { to: "/app/admin/activity", label: "Activity log", icon: Activity },
-          { to: "/app/admin/errors", label: "Error log", icon: AlertTriangle },
+          ...(me.isOwner
+            ? [
+                { to: "/app/admin/activity", label: "Activity log", icon: Activity },
+                { to: "/app/admin/errors", label: "Error log", icon: AlertTriangle },
+              ]
+            : []),
         ]
       : []),
   ];

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
+import { useMe } from "../../lib/auth";
 import { Navigate, useSearchParams } from "react-router";
 import { Trash2 } from "lucide-react";
 import { api, errorMessage } from "../../lib/api";
-import { usePortal } from "../../lib/portal";
 import type { AuditEntry, ErrorEntry } from "../../lib/types";
 import { Alert, EmptyState, PageHeader, Spinner } from "../../components/ui";
 
@@ -15,20 +15,21 @@ export function OldLogsRedirect() {
   return <Navigate to={params.get("tab") === "errors" ? "/app/admin/errors" : "/app/admin/activity"} replace />;
 }
 
-/** Admin only: what people changed in the portal, and errors the app hit on people's devices. */
+/** Owner only: what people changed in the portal, and errors the app hit on people's devices. */
 function AdminLogsPage({ tab }: { tab: "activity" | "errors" }) {
-  const { perms } = usePortal();
+  const me = useMe();
 
   useEffect(() => {
     document.title = `${tab === "errors" ? "Error log" : "Activity log"} — MSAK`;
   }, [tab]);
 
-  if (!perms.isAdmin) return <Navigate to="/app" replace />;
+  if (!me.isOwner) return <Navigate to="/app" replace />;
 
   return (
     <div>
-      <PageHeader eyebrow="Administrators only" title={tab === "errors" ? "Error log" : "Activity log"}>
-              </PageHeader>
+      <PageHeader eyebrow="Owner only" title={tab === "errors" ? "Error log" : "Activity log"}>
+        Members and leaders never see these pages. Entries are kept until you clear them.
+      </PageHeader>
 
       {tab === "activity" ? <ActivityLog /> : <ErrorLog />}
       <PurgeLogs />

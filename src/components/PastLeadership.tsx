@@ -143,10 +143,10 @@ export function PastLeadershipSection() {
                   />
                 </div>
               )}
-              {r.hidden_by_admin && r.level !== "institutional" && editing?.id !== r.id && (
+              {r.hidden_by_admin && editing?.id !== r.id && (
                 <p className="mt-2 text-[13px] text-muted">Hidden from the public Past leaders page by MSAK. Contact MSAK through Help & feedback if this is a mistake.</p>
               )}
-              {r.level !== "institutional" && r.status !== "declined" && !r.hidden_by_admin && editing?.id !== r.id && (
+              {r.status !== "declined" && !r.hidden_by_admin && editing?.id !== r.id && (
                 <label className="mt-2 flex items-start gap-2 text-[13px] text-body">
                   <input type="checkbox" className="mt-0.5 size-4 accent-[#0B1F4D]" checked={r.show_publicly} onChange={() => void togglePublic(r)} />
                   <span>Show my name for this position on the public Past leaders page{r.status === "pending" ? " (once confirmed)" : ""}.</span>
@@ -195,7 +195,7 @@ function AddPastRoleForm({
   const [inst, setInst] = useState<number | null>(defaultInstitution);
   const [position, setPosition] = useState(initial?.position ?? "");
   const [term, setTerm] = useState(String(initial?.from_year ?? thisYear - 2));
-  const [show, setShow] = useState(initial?.show_publicly ?? false);
+  const [show, setShow] = useState(initial?.show_publicly ?? true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const institutions = useMemo(() => lookup.institutionsInAssociation(assoc), [lookup, assoc]);
@@ -212,7 +212,7 @@ function AddPastRoleForm({
         position,
         from_year: Number(term),
         to_year: Number(term),
-        show_publicly: level !== "institutional" && show,
+        show_publicly: show,
       };
       if (initial) await api.updatePastRole(initial.id, input);
       else await api.addPastRole(input);
@@ -331,7 +331,7 @@ export function PastLeadersBoard({
   const adminActions = (r: PastRole) =>
     adminEditor && (
       <span className="flex flex-none flex-wrap gap-1">
-        {r.status === "confirmed" && r.level !== "institutional" && (
+        {r.status === "confirmed" && (r.show_publicly || r.hidden_by_admin) && (
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => void toggleHidden(r)}>
             {r.hidden_by_admin ? <Eye className="size-4" aria-hidden="true" /> : <EyeOff className="size-4" aria-hidden="true" />}
             {r.hidden_by_admin ? "Show on public page" : "Hide from public"}
@@ -358,7 +358,7 @@ export function PastLeadersBoard({
     <section aria-label="Past leaders">
       <p className="mb-3 max-w-3xl text-sm text-body">
         Positions members held before, mostly alumni. Confirm only what you know (or have checked with past officials) to be true. Confirmed
-        national and regional positions appear on the public Past leaders page if the member agreed.
+        national, regional and campus positions appear on the public Past leaders page unless the member chose to keep them private.
       </p>
       <div role="tablist" aria-label="Status" className="mb-4 flex flex-wrap gap-1 rounded-md bg-[#f1eee5] p-1 sm:inline-flex">
         {tabs.map(([id, label]) => (
@@ -415,13 +415,11 @@ export function PastLeadersBoard({
                   <p className="text-[13px] text-body">{pastRoleText(r, lookup)}</p>
                   <p className="text-[12px] text-muted">
                     {r.status === "confirmed"
-                      ? r.level === "institutional"
-                        ? "Campus positions aren't shown publicly"
-                        : r.hidden_by_admin
-                          ? "Hidden from the public page by an administrator"
-                          : r.show_publicly
-                            ? "On the public Past leaders page"
-                            : "Not shown publicly (member's choice)"
+                      ? r.hidden_by_admin
+                        ? "Hidden from the public page by an administrator"
+                        : r.show_publicly
+                          ? "On the public Past leaders page"
+                          : "Not shown publicly (member's choice)"
                       : r.review_note
                         ? `“${r.review_note}”`
                         : ""}

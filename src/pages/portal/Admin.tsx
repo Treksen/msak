@@ -15,7 +15,7 @@ import { Alert, EmptyState, Modal, PageHeader, SelectInput, TextInput } from "..
 
 export function AdminPage() {
   const { lookup, perms } = usePortal();
-  const { reloadDirectory } = useAuth();
+  const { reloadDirectory, me } = useAuth();
   const [feedback, setFeedback] = useState<FeedbackItem[] | null>(null);
 
   const loadFeedback = () => {
@@ -35,7 +35,9 @@ export function AdminPage() {
     { to: "/app/members", icon: Users, title: "Members", text: "Search, export to CSV, add administrators." },
     { to: "/app/churches", icon: MapPin, title: "Churches", text: "Edit any church, confirm suggestions anywhere." },
     { to: "/app/documents", icon: FileText, title: "Documents", text: "Upload the constitution, guidelines and forms." },
-    { to: "/app/admin/activity", icon: ScrollText, title: "Activity & error logs", text: "Who changed what, and errors on people's devices." },
+    ...(me?.isOwner
+      ? [{ to: "/app/admin/activity", icon: ScrollText, title: "Activity & error logs", text: "Who changed what, and errors on people's devices." }]
+      : []),
     { to: "/app/admin/directory", icon: Building2, title: "Directory", text: "Edit, move or delete associations, counties and institutions." },
   ];
 

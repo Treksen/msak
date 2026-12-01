@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useLive } from "../../lib/live";
-import { currentTermYear, requestableTerms, termLabel, termRange, termText } from "../../lib/terms";
+import { currentTermYear, pastTermYears, requestableTerms, termEnd, termLabel, termRange, termText } from "../../lib/terms";
 import { Navigate, useSearchParams } from "react-router";
 import { ChevronDown, Phone } from "lucide-react";
 import { api, errorMessage } from "../../lib/api";
@@ -290,7 +290,40 @@ export function LeadersPage() {
                       Decline
                     </button>
                   </>
-                ) : roleState(r) === "active" ? (
+                ) : null}
+                {perms.isAdmin && r.status === "approved" && (
+                  <label className="flex items-center gap-1.5 text-[13px] text-muted">
+                    Term
+                    <select
+                      className="input h-9 w-auto py-1 text-[13px]"
+                      aria-label={`Term for ${r.person?.full_name ?? "this leader"} (${r.position})`}
+                      value={r.term_year ?? ""}
+                      disabled={busyId === r.id}
+                      onChange={(e) => {
+                        const y = Number(e.target.value);
+                        if (!confirm(`Change the term of ${r.position} to ${termText(r.level, y)}? This corrects the term; it doesn't add a year served.`)) return;
+                        void act(r.id, () =>
+                          api.adminUpdateRole(r.id, {
+                            level: r.level,
+                            position: r.position,
+                            association_id: r.association_id,
+                            institution_id: r.institution_id,
+                            status: "approved",
+                            term_ends_on: termEnd(r.level, y),
+                          }),
+                        );
+                      }}
+                    >
+                      {r.term_year == null && <option value="">Choose…</option>}
+                      {pastTermYears(currentTermYear(r.level) + 1, r.term_year).map((y) => (
+                        <option key={y} value={y}>
+                          {termLabel(y)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                {roleState(r) === "pending" || roleState(r) === "renewal" ? null : roleState(r) === "active" ? (
                   <button
                     type="button"
                     className="btn btn-danger btn-sm"

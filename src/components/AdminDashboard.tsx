@@ -68,15 +68,19 @@ export function AdminDashboardPanel() {
           to="/app/churches"
           attention={data.churches_suggested + data.open_reports > 0}
         />
-        <Tile icon={<Activity />} label="Activity this week" value={data.activity_7d} note="Changes made in the portal" to="/app/admin/activity" />
-        <Tile
-          icon={<AlertTriangle />}
-          label="App errors this week"
-          value={data.errors_7d}
-          note={data.errors_7d ? "Open the error log" : "None reported"}
-          to="/app/admin/errors"
-          attention={data.errors_7d > 0}
-        />
+        {data.activity_7d != null && (
+          <Tile icon={<Activity />} label="Activity this week" value={data.activity_7d} note="Changes made in the portal" to="/app/admin/activity" />
+        )}
+        {data.errors_7d != null && (
+          <Tile
+            icon={<AlertTriangle />}
+            label="App errors this week"
+            value={data.errors_7d}
+            note={data.errors_7d ? "Open the error log" : "None reported"}
+            to="/app/admin/errors"
+            attention={data.errors_7d > 0}
+          />
+        )}
       </ul>
 
       <div className="grid gap-5 lg:grid-cols-2">

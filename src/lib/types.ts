@@ -308,8 +308,9 @@ export type AdminDashboard = {
   leaders: { national: number; regional: number; institutional: number; waiting: number; expired: number };
   churches_suggested: number;
   open_reports: number;
-  errors_7d: number;
-  activity_7d: number;
+  /** Null for administrators other than the owner. */
+  errors_7d: number | null;
+  activity_7d: number | null;
 };
 
 /** One entry in the activity (audit) log. */
